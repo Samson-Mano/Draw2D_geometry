@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using static System.Windows.Forms.LinkLabel;
 using static System.Windows.Forms.VisualStyles.VisualStyleElement;
 
 namespace dxf_to_surface.src.model_store.drawing_objects
@@ -68,13 +69,14 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             // Perform line-line intersection and splitting
             // Line - Line Intersection and Splitting
 
-            // Dictionary to store line id and their corresponding intersecting line ids
-            Dictionary<int, List<int>> line_intersections = new Dictionary<int, List<int>>();
+            // Dictionary to store line ids and their corresponding intersecting param t values
+            Dictionary<int, List<(double tSelf, double tOther, Vector2 point)>> line_intersections =
+                new Dictionary<int, List<(double tSelf, double tOther, Vector2 point)>>();
 
             // Create a list of lines to process
             foreach (line_store line in line_data.lineMap.Values)
             {
-                line_intersections[line.line_id] = new List<int>();
+                line_intersections[line.line_id] = new List<(double tSelf, double tOther, Vector2 point)>();
             }
 
 
@@ -86,94 +88,67 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                 {
                     line_store line2 = line_data.lineMap.ElementAt(j).Value;
 
-                    // Gaurd to prevent line self intersection
-                    if (line1.line_id != line2.line_id)
+                    GetLineLineIntersectionParameters(line1.lineStartPt, line1.lineEndPt,
+                                                 line2.lineStartPt, line2.lineEndPt,
+                                                 out List<double> t1, out List<double> t2, 
+                                                 out List<Vector2> pts);
+
+                    for (int k = 0; k < t1.Count; k++)
                     {
-                        if (DoLineSegmentsIntersect(line1.lineStartPt, line1.lineEndPt, line2.lineStartPt, line2.lineEndPt))
-                        {
-                            // Store the intersection information
-                            line_intersections[line1.line_id].Add(line2.line_id);
-                            line_intersections[line2.line_id].Add(line1.line_id);
-                        }
+                        // For line1, tSelf = t1[k]; for line2, tSelf = t2[k].
+                        line_intersections[line1.line_id].Add((t1[k], t2[k], pts[k]));
+                        line_intersections[line2.line_id].Add((t2[k], t1[k], pts[k]));
                     }
                 }
             }
 
 
-            // Create a new list to hold the split lines
+            // Split each line at its hits.
             List<line_store> new_lines = new List<line_store>();
-
 
             foreach (var kvp in line_intersections)
             {
                 int lineId = kvp.Key;
-                List<int> intersectingLineIds = kvp.Value;
+                List<(double tSelf, double tOther, Vector2 point)> line_intersection_data = kvp.Value;
+
+                line_intersection_data.Sort((a, b) => a.tSelf.CompareTo(b.tSelf));
+
+                // Dedupe near-duplicate tLine within PT_TOL-equivalent in t space.
+                line_intersection_data = DedupeByKey(line_intersection_data, h => h.tParam1, tol: 1e-9);
+
                 // Get the original line
                 line_store originalLine = line_data.lineMap[lineId];
+                Vector2 startPt = originalLine.lineStartPt;
 
-                List<Vector2> intersectionPoints = new List<Vector2>();
-
-                // Find the intersection points with the intersecting lines
-                foreach (int intersectingLineId in intersectingLineIds)
+                foreach (var (tSelf, tOther, pt) in line_intersection_data)
                 {
-                    line_store intersectingLine = line_data.lineMap[intersectingLineId];
-
-                    Vector2 intersectionPoint = GetLineSegmentIntersectionPoint(originalLine.lineStartPt,
-                        originalLine.lineEndPt, intersectingLine.lineStartPt, intersectingLine.lineEndPt);
-
-                    // Add the intersection point to the original line's intersection points
-                    intersectionPoints.Add(intersectionPoint);
-
-                }
-
-                // Order the intersection points along the original line
-                List<Vector2> orderedPoints = new List<Vector2> { originalLine.lineStartPt };
-
-                foreach (var p in intersectionPoints.OrderBy(pt => (pt - originalLine.lineStartPt).LengthSquared))
-                {
-                    if ((p - orderedPoints[orderedPoints.Count - 1]).LengthSquared > 1e-12)
-                        orderedPoints.Add(p);
-                }
-
-                if ((originalLine.lineEndPt - orderedPoints[orderedPoints.Count - 1]).LengthSquared > 1e-12)
-                {
-                    // Final intersection point is not too close to the last point
-                    orderedPoints.Add(originalLine.lineEndPt);
-                }
-                else
-                {
-                    orderedPoints[orderedPoints.Count - 1] = originalLine.lineEndPt;  // snap last
-                }
-
-
-
-                // Create new lines from the ordered points
-                for (int i = 0; i < orderedPoints.Count - 1; i++)
-                {
-                    Vector2 startPt = orderedPoints[i];
-                    Vector2 endPt = orderedPoints[i + 1];
-                    // Create a new line segment
-                    line_store newLine = new line_store
+                    new_lines.Add(new line_store
                     {
                         line_id = 0,
                         lineStartPt = startPt,
-                        lineEndPt = endPt
-                    };
-
-                    new_lines.Add(newLine);
+                        lineEndPt = pt
+                    });
+                    startPt = pt;
                 }
 
+                new_lines.Add(new line_store
+                {
+                    line_id = 0,
+                    lineStartPt = startPt,
+                    lineEndPt = originalLine.lineEndPt
+                });
             }
 
-            // Clear the original lines and add the new split lines
-            line_data.clear_lines();
+            // Remove the original lines that were split (one removal per line).
+            foreach (int lineId in line_intersections.Keys)
+                line_data.remove_line(lineId);
 
-            int LineId = 0;
-
+            // Re-add pieces with fresh ids.
+            HashSet<int> line_id_list = new HashSet<int>(line_data.lineMap.Keys);
             foreach (var newLine in new_lines)
             {
-                line_data.add_line(LineId, newLine.lineStartPt, newLine.lineEndPt);
-                LineId++;
+                int newId = GetUniqueId(line_id_list);
+                line_data.add_line(newId, newLine.lineStartPt, newLine.lineEndPt);
             }
 
         }
@@ -184,55 +159,51 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             // Perform line-circle intersection and splitting
             // Line - Circle Intersection and Splitting
 
-            // Dictionary to store line id and their corresponding intersecting circle ids
-            Dictionary<int, List<int>> linecircle_intersections = new Dictionary<int, List<int>>();
-            Dictionary<int, List<int>> circleline_intersections = new Dictionary<int, List<int>>();
+            // Dictionary to store line id, circle id and their corresponding intersecting param t values
+            Dictionary<int, List<(double tLine, double tCircle, Vector2 point)>> linecircle_intersections =
+                new Dictionary<int, List<(double tLine, double tCircle, Vector2 point)>>();
+
+            Dictionary<int, List<(double tLine, double tCircle, Vector2 point)>> circleline_intersections =
+                new Dictionary<int, List<(double tLine, double tCircle, Vector2 point)>>();
 
 
             // Create a list of lines to process
             foreach (line_store line in line_data.lineMap.Values)
             {
-                linecircle_intersections[line.line_id] = new List<int>();
+                linecircle_intersections[line.line_id] = new List<(double tLine, double tCircle, Vector2 point)>();
             }
-
-
             // Create a list of circles to process
             foreach (circle_store circle in circle_data.circleMap.Values)
             {
-                circleline_intersections[circle.circle_id] = new List<int>();
+                circleline_intersections[circle.circle_id] = new List<(double tLine, double tCircle, Vector2 point)>();
             }
-
 
 
             for (int i = 0; i < line_data.lineMap.Count; i++)
             {
-                line_store line1 = line_data.lineMap.ElementAt(i).Value;
+                line_store line = line_data.lineMap.ElementAt(i).Value;
 
                 for (int j = 0; j < circle_data.circleMap.Count; j++)
                 {
                     circle_store circle = circle_data.circleMap.ElementAt(j).Value;
 
-                    if (circle.type == 0)
-                    {
-                        if (DoLineSegmentIntersectCircle(line1.lineStartPt, line1.lineEndPt,
-                            circle.circleCenterPt, (float)circle.circleRadius))
-                        {
-                            // Store the intersection information
-                            linecircle_intersections[line1.line_id].Add(circle.circle_id);
-                            circleline_intersections[circle.circle_id].Add(line1.line_id);
-                        }
+                    List<double> line_intersection_param_t = new List<double>();
+                    List<double> circle_intersection_param_t = new List<double>();
+                    List<Vector2> intersection_points = new List<Vector2>();
 
-                    }
-                    else if (circle.type == 1)
+                    GetLineCircleIntersectionParameters(line.lineStartPt, line.lineEndPt, 
+                        circle.circleCenterPt, (float)circle.circleRadius, 
+                        (float)circle.startAngle, (float)circle.endAngle,
+                        out line_intersection_param_t, out circle_intersection_param_t, out intersection_points);
+
+
+                    for (int k = 0; k < line_intersection_param_t.Count; k++)
                     {
-                        if (DoLineSegmentIntersectCircularArc(line1.lineStartPt, line1.lineEndPt,
-                            circle.circleCenterPt, (float)circle.circleRadius,
-                            (float)circle.startAngle, (float)circle.endAngle))
-                        {
-                            // Store the intersection information
-                            linecircle_intersections[line1.line_id].Add(circle.circle_id);
-                            circleline_intersections[circle.circle_id].Add(line1.line_id);
-                        }
+                        (double tLine, double tCircle, Vector2 point) hit =
+                            (line_intersection_param_t[k], circle_intersection_param_t[k], intersection_points[k]);
+
+                        linecircle_intersections[line.line_id].Add(hit);
+                        circleline_intersections[circle.circle_id].Add(hit);
                     }
 
                 }
@@ -242,79 +213,50 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             // Create a new list to hold the split lines
             List<line_store> new_lines = new List<line_store>();
 
-
             foreach (var kvp in linecircle_intersections)
             {
                 int lineId = kvp.Key;
-                List<int> intersectionCircleIds = kvp.Value;
+                List<(double tLine, double tCircle, Vector2 point)> line_intersection_data = kvp.Value;
+
+                line_intersection_data.Sort((a, b) => a.tLine.CompareTo(b.tLine));
+
+                // Dedupe near-duplicate tLine within PT_TOL-equivalent in t space.
+                line_intersection_data = DedupeByKey(line_intersection_data, h => h.tParam1, tol: 1e-9);
+
+
                 // Get the original line
                 line_store originalLine = line_data.lineMap[lineId];
 
-                List<Vector2> intersectionPoints = new List<Vector2>();
+                Vector2 startPt = originalLine.lineStartPt;
+                double currentT = 0.0;
 
-                // Find the intersection points with the intersecting circles
-                foreach (int intersectingCircleId in intersectionCircleIds)
+                foreach (var (tLine, tCircle, pt) in line_intersection_data)
                 {
-                    circle_store intersectingCircle = circle_data.circleMap[intersectingCircleId];
-
-                    if (intersectingCircle.type == 0)
-                    {
-                        // Circle intersection
-                        GetLineCircleIntersectionPoints(originalLine.lineStartPt, originalLine.lineEndPt, intersectingCircle.circleCenterPt, (float)intersectingCircle.circleRadius,
-                            out Vector2 p0, out Vector2 p1, out bool hasSecond);
-                        intersectionPoints.Add(p0);
-                        if (hasSecond)
-                            intersectionPoints.Add(p1);
-                    }
-                    else if (intersectingCircle.type == 1)
-                    {
-                        // Circular arc intersection
-                        GetLineArcIntersectionPoints(originalLine.lineStartPt, originalLine.lineEndPt, intersectingCircle.circleCenterPt, (float)intersectingCircle.circleRadius,
-                            (float)intersectingCircle.startAngle, (float)intersectingCircle.endAngle,
-                            out Vector2 p0, out Vector2 p1, out bool hasSecond);
-                        intersectionPoints.Add(p0);
-                        if (hasSecond)
-                            intersectionPoints.Add(p1);
-                    }
-                }
-
-                // Order the intersection points along the original line
-                List<Vector2> orderedPoints = new List<Vector2> { originalLine.lineStartPt };
-
-                foreach (var p in intersectionPoints.OrderBy(pt => (pt - originalLine.lineStartPt).LengthSquared))
-                {
-                    if ((p - orderedPoints[orderedPoints.Count - 1]).LengthSquared > 1e-12)
-                        orderedPoints.Add(p);
-                }
-
-                if ((originalLine.lineEndPt - orderedPoints[orderedPoints.Count - 1]).LengthSquared > 1e-12)
-                {
-                    // Final intersection point is not too close to the last point
-                    orderedPoints.Add(originalLine.lineEndPt);
-                }
-                else
-                {
-                    orderedPoints[orderedPoints.Count - 1] = originalLine.lineEndPt;  // snap last
-                }
-
-
-                // Create new lines from the ordered points
-                for (int i = 0; i < orderedPoints.Count - 1; i++)
-                {
-                    Vector2 startPt = orderedPoints[i];
-                    Vector2 endPt = orderedPoints[i + 1];
-                    // Create a new line segment
+                    // Create a new line segment from startPt to pt
                     line_store newLine = new line_store
                     {
                         line_id = 0,
                         lineStartPt = startPt,
-                        lineEndPt = endPt
+                        lineEndPt = pt
                     };
-
                     new_lines.Add(newLine);
+
+                    // Update startPt for the next segment
+                    startPt = pt;
+                    currentT = tLine;
                 }
 
+                // Add the last line segment from the last intersection point to the original line's end point
+                line_store lastLine = new line_store
+                {
+                    line_id = 0,
+                    lineStartPt = startPt,
+                    lineEndPt = originalLine.lineEndPt
+                };
+                new_lines.Add(lastLine);
             }
+
+
 
 
             // Create a new list to hold the split circles
@@ -323,172 +265,96 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             foreach (var kvp in circleline_intersections)
             {
                 int circleId = kvp.Key;
-                List<int> intersectionLineIds = kvp.Value;
-                circle_store originalCircle = circle_data.circleMap[circleId];
+                List<(double tLine, double tCircle, Vector2 point)> circle_intersection_data = kvp.Value;
 
-                // Collect angles (not points) — the split is in angle space, so
-                // deriving angles here and deduping on the angle is the right unit.
-                var hitAngles = new List<double>();
-                foreach (int intersectingLineId in intersectionLineIds)
+                circle_intersection_data.Sort((a, b) => a.tCircle.CompareTo(b.tCircle));
+
+                // Dedupe near-duplicate tLine within PT_TOL-equivalent in t space.
+                circle_intersection_data = DedupeByKey(circle_intersection_data, h => h.tParam2, tol: 1e-9);
+
+                // Get the original circle
+                circle_store originalcircle = circle_data.circleMap[circleId];
+
+                double StartAngle = originalcircle.startAngle;
+
+                foreach (var (tLine, tCircle, pt) in circle_intersection_data)
                 {
-                    line_store intersectingLine = line_data.lineMap[intersectingLineId];
-
-                    Vector2 p0, p1;
-                    bool hasSecond;
-                    if (originalCircle.type == 0)
+                    // Create a new circular arc segment from startAngle to EndAngle
+                    circle_store newLine = new circle_store
                     {
-                        GetLineCircleIntersectionPoints(
-                            intersectingLine.lineStartPt, intersectingLine.lineEndPt,
-                            originalCircle.circleCenterPt, (float)originalCircle.circleRadius,
-                            out p0, out p1, out hasSecond);
-                    }
-                    else
-                    {
-                        GetLineArcIntersectionPoints(
-                            intersectingLine.lineStartPt, intersectingLine.lineEndPt,
-                            originalCircle.circleCenterPt, (float)originalCircle.circleRadius,
-                            (float)originalCircle.startAngle, (float)originalCircle.endAngle,
-                            out p0, out p1, out hasSecond);
-                    }
+                        circle_id = 0,
+                        circleCenterPt = originalcircle.circleCenterPt,
+                        circleRadius = originalcircle.circleRadius,
+                        startAngle = StartAngle,
+                        endAngle = tCircle,
+                        type = 1
+                    };
+                    new_circles.Add(newLine);
 
-                    hitAngles.Add(PointAngle(p0, originalCircle.circleCenterPt));
-                    if (hasSecond)
-                        hitAngles.Add(PointAngle(p1, originalCircle.circleCenterPt));
+                    // Update startAngle for the next segment
+                    StartAngle = tCircle;
                 }
 
-                if (originalCircle.type == 0)
+                // Add the last circular arc segment from the last intersection point to the original circle's end angle
+                circle_store lastCircle = new circle_store
                 {
-                    // Full circle: need >= 2 distinct hit angles to split.
-                    // Normalize, sort, dedup.
-                    var angles = hitAngles
-                        .Select(Normalize)
-                        .OrderBy(a => a)
-                        .ToList();
-
-                    // Dedup within eps.
-                    var distinct = new List<double>();
-                    foreach (double a in angles)
-                    {
-                        if (distinct.Count == 0 || Math.Abs(a - distinct[distinct.Count - 1]) > 1e-9)
-                            distinct.Add(a);
-                    }
-
-                    if (distinct.Count < 2)
-                    {
-                        // 0 or 1 crossing: circle stays whole (no topological change).
-                        new_circles.Add(originalCircle);
-                    }
-                    else
-                    {
-                        // Emit one arc per gap, including the wrap-around gap.
-                        for (int i = 0; i < distinct.Count; i++)
-                        {
-                            double a0 = distinct[i];
-                            double a1 = distinct[(i + 1) % distinct.Count];
-                            new_circles.Add(new circle_store
-                            {
-                                circle_id = 0,
-                                circleCenterPt = originalCircle.circleCenterPt,
-                                circleRadius = originalCircle.circleRadius,
-                                type = 1,
-                                startAngle = (float)a0,
-                                endAngle = (float)a1
-                            });
-                        }
-                    }
-                }
-                else if (originalCircle.type == 1)
-                {
-                    // Arc: the arc's own endpoints are already nodes, so the split
-                    // angles are {startA, hit..., endAngle}, filtered to the sweep,
-                    // deduped, and snapped to the endpoints.
-                    double startA = Normalize(originalCircle.startAngle);
-                    double endA = Normalize(originalCircle.endAngle);
-                    double sweep = CCWSweep(startA, endA);   // in (0, 2π)
-
-                    // Build the ordered list of split angles.
-                    // rel = CCW distance from startA, in [0, sweep].
-                    var rel = new List<double> { 0.0 };       // startA is rel 0
-                    foreach (double a in hitAngles)
-                    {
-                        double r = CCWSweep(startA, Normalize(a));
-                        if (r > 1e-9 && r < sweep - 1e-9)     // strictly inside
-                            rel.Add(r);
-                    }
-                    rel.Add(sweep);                            // endA is rel sweep
-
-                    rel.Sort();
-
-                    // Dedup within eps on the rel axis.
-                    var relDistinct = new List<double>();
-                    foreach (double r in rel)
-                    {
-                        if (relDistinct.Count == 0 || Math.Abs(r - relDistinct[relDistinct.Count - 1]) > 1e-9)
-                            relDistinct.Add(r);
-                    }
-
-                    // Convert back to absolute angles. Snap first/last to the arc's
-                    // own endpoints so a T-junction at the endpoint does not create
-                    // a ~1e-9 sub-arc.
-                    var splitAngles = new List<double>(relDistinct.Count);
-                    for (int i = 0; i < relDistinct.Count; i++)
-                    {
-                        if (i == 0) splitAngles.Add(startA);
-                        else if (i == relDistinct.Count - 1) splitAngles.Add(endA);
-                        else splitAngles.Add(Normalize(startA + relDistinct[i]));
-                    }
-
-                    // If no interior hits, keep the arc unchanged.
-                    if (splitAngles.Count <= 2)
-                    {
-                        new_circles.Add(originalCircle);
-                    }
-                    else
-                    {
-                        for (int i = 0; i < splitAngles.Count - 1; i++)
-                        {
-                            new_circles.Add(new circle_store
-                            {
-                                circle_id = 0,
-                                circleCenterPt = originalCircle.circleCenterPt,
-                                circleRadius = originalCircle.circleRadius,
-                                type = 1,
-                                startAngle = (float)splitAngles[i],
-                                endAngle = (float)splitAngles[i + 1]
-                            });
-                        }
-                    }
-                }
+                    circle_id = 0,
+                    circleCenterPt = originalcircle.circleCenterPt,
+                    circleRadius = originalcircle.circleRadius,
+                    startAngle = StartAngle,
+                    endAngle = originalcircle.endAngle,
+                    type = 1
+                };
+                new_circles.Add(lastCircle);
             }
 
 
+            // Remove the original lines that have been split from the line data
+            foreach (var kvp in linecircle_intersections)
+            {
+                int lineId = kvp.Key;
+                line_data.remove_line(lineId);
+            }
 
-            // Clear the original lines and add the new split lines
-            line_data.clear_lines();
 
-            int LineId = 0;
+            // Remove the original circles that have been split from the circle data
+            foreach (var kvp in circleline_intersections)
+            {
+                int circleId = kvp.Key;
+                circle_data.remove_circle(circleId);
+            }
 
+
+            HashSet<int> line_id_list = new HashSet<int>();
+            foreach (int lineId in line_data.lineMap.Keys)
+            {
+                line_id_list.Add(lineId);
+            }
+
+
+            HashSet<int> circle_id_list = new HashSet<int>();
+            foreach (int circleId in circle_data.circleMap.Keys)
+            {
+                circle_id_list.Add(circleId);
+            }
+
+
+            // Add the new split lines
             foreach (var newLine in new_lines)
             {
+                int LineId = GetUniqueId(line_id_list);
                 line_data.add_line(LineId, newLine.lineStartPt, newLine.lineEndPt);
-                LineId++;
             }
 
-            // Clear the original circles and add the new split circles
-            circle_data.clear_circles();
-
-            int CircleId = 0;
-
+            // Add the new split circles
             foreach (var newCircle in new_circles)
             {
+                int CircleId = GetUniqueId(circle_id_list);
                 circle_data.add_circle(CircleId, newCircle.circleCenterPt, newCircle.circleRadius,
                     newCircle.startAngle, newCircle.endAngle, newCircle.type);
-                CircleId++;
             }
 
         }
-
-
 
 
         public static void Line_Ellipse_Intersection_and_Splitting(ref linelist_store line_data, ref ellipselist_store ellipse_data)
@@ -496,324 +362,204 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             // Perform line-ellipse intersection and splitting
             // Line - Ellipse Intersection and Splitting
 
-            // Dictionary to store line id and their corresponding intersecting ellipse ids
-            Dictionary<int, List<int>> lineellipse_intersections = new Dictionary<int, List<int>>();
-            Dictionary<int, List<int>> ellipseline_intersections = new Dictionary<int, List<int>>();
+            // Dictionary to store line id, ellipse id and their corresponding intersecting param t values
+            Dictionary<int, List<(double tLine, double tEllipse, Vector2 point)>> lineellipse_intersections =
+                new Dictionary<int, List<(double tLine, double tEllipse, Vector2 point)>>();
+
+            Dictionary<int, List<(double tLine, double tEllipse, Vector2 point)>> ellipse_line_intersections =
+                new Dictionary<int, List<(double tLine, double tEllipse, Vector2 point)>>();
 
 
             // Create a list of lines to process
             foreach (line_store line in line_data.lineMap.Values)
             {
-                lineellipse_intersections[line.line_id] = new List<int>();
+                lineellipse_intersections[line.line_id] = new List<(double tLine, double tEllipse, Vector2 point)>();
             }
-
-
             // Create a list of ellipses to process
             foreach (ellipse_store ellipse in ellipse_data.ellipseMap.Values)
             {
-                ellipseline_intersections[ellipse.ellipse_id] = new List<int>();
+                ellipse_line_intersections[ellipse.ellipse_id] = new List<(double tLine, double tEllipse, Vector2 point)>();
             }
-
 
 
             for (int i = 0; i < line_data.lineMap.Count; i++)
             {
-                line_store line1 = line_data.lineMap.ElementAt(i).Value;
+                line_store line = line_data.lineMap.ElementAt(i).Value;
 
                 for (int j = 0; j < ellipse_data.ellipseMap.Count; j++)
                 {
                     ellipse_store ellipse = ellipse_data.ellipseMap.ElementAt(j).Value;
 
-                    if (ellipse.type == 0)
-                    {
-                        if (DoLineSegmentIntersectEllipse(line1.lineStartPt, line1.lineEndPt, ellipse.ellipseCenterPt,
-                            (float)ellipse.ellipseMajorAxis, (float)ellipse.ellipseMinorAxis, (float)ellipse.ellipseRotationAngle))
-                        {
-                            // Store the intersection information
-                            lineellipse_intersections[line1.line_id].Add(ellipse.ellipse_id);
-                            ellipseline_intersections[ellipse.ellipse_id].Add(line1.line_id);
-                        }
+                    List<double> line_intersection_param_t = new List<double>();
+                    List<double> ellipse_intersection_param_t = new List<double>();
+                    List<Vector2> intersection_points = new List<Vector2>();
 
-                    }
-                    else if (ellipse.type == 1)
+                    GetLineEllipseIntersectionParameters(line.lineStartPt, line.lineEndPt,
+                        ellipse.ellipseCenterPt, (float)ellipse.ellipseMajorAxis, 
+                        (float)ellipse.ellipseMinorAxis, (float)ellipse.ellipseRotationAngle,
+                        (float)ellipse.startParameter, (float)ellipse.endParameter,
+                        out line_intersection_param_t, out ellipse_intersection_param_t, out intersection_points);
+
+
+                    for (int k = 0; k < line_intersection_param_t.Count; k++)
                     {
-                        if (DoLineSegmentIntersectEllipticalArc(line1.lineStartPt, line1.lineEndPt, ellipse.ellipseCenterPt,
-                            (float)ellipse.ellipseMajorAxis, (float)ellipse.ellipseMinorAxis, (float)ellipse.ellipseRotationAngle,
-                            (float)ellipse.startParameter, (float)ellipse.endParameter))
-                        {
-                            // Store the intersection information
-                            lineellipse_intersections[line1.line_id].Add(ellipse.ellipse_id);
-                            ellipseline_intersections[ellipse.ellipse_id].Add(line1.line_id);
-                        }
+                        (double tLine, double tEllipse, Vector2 point) hit =
+                            (line_intersection_param_t[k], ellipse_intersection_param_t[k], intersection_points[k]);
+
+                        lineellipse_intersections[line.line_id].Add(hit);
+                        ellipse_line_intersections[ellipse.ellipse_id].Add(hit);
                     }
 
                 }
             }
-
 
             // Create a new list to hold the split lines
             List<line_store> new_lines = new List<line_store>();
 
-
             foreach (var kvp in lineellipse_intersections)
             {
                 int lineId = kvp.Key;
-                List<int> intersectionEllipseIds = kvp.Value;
+                List<(double tLine, double tEllipse, Vector2 point)> line_intersection_data = kvp.Value;
+
+                line_intersection_data.Sort((a, b) => a.tLine.CompareTo(b.tLine));
+
+                // Dedupe near-duplicate tLine within PT_TOL-equivalent in t space.
+                line_intersection_data = DedupeByKey(line_intersection_data, h => h.tParam1, tol: 1e-9);
+
+
                 // Get the original line
                 line_store originalLine = line_data.lineMap[lineId];
 
-                List<Vector2> intersectionPoints = new List<Vector2>();
+                Vector2 startPt = originalLine.lineStartPt;
+                double currentT = 0.0;
 
-                // Find the intersection points with the intersecting ellipses
-                foreach (int intersectingEllipseId in intersectionEllipseIds)
+                foreach (var (tLine, tEllipse, pt) in line_intersection_data)
                 {
-                    ellipse_store intersectingEllipse = ellipse_data.ellipseMap[intersectingEllipseId];
-
-                    if (intersectingEllipse.type == 0)
-                    {
-                        // Ellipse intersection
-                        GetLineEllipseIntersectionPoints(originalLine.lineStartPt, originalLine.lineEndPt, intersectingEllipse.ellipseCenterPt,
-                            (float)intersectingEllipse.ellipseMajorAxis, (float)intersectingEllipse.ellipseMinorAxis,
-                            (float)intersectingEllipse.ellipseRotationAngle,
-                            out Vector2 p0, out Vector2 p1, out bool hasSecond);
-
-                        intersectionPoints.Add(p0);
-                        if (hasSecond)
-                            intersectionPoints.Add(p1);
-                    }
-                    else if (intersectingEllipse.type == 1)
-                    {
-                        // Elliptical arc intersection
-                        GetLineEllipticalArcIntersectionPoints(originalLine.lineStartPt, originalLine.lineEndPt, intersectingEllipse.ellipseCenterPt,
-                        (float)intersectingEllipse.ellipseMajorAxis, (float)intersectingEllipse.ellipseMinorAxis,
-                        (float)intersectingEllipse.ellipseRotationAngle,
-                        (float)intersectingEllipse.startParameter, (float)intersectingEllipse.endParameter,
-                        out Vector2 p0, out Vector2 p1, out bool hasSecond);
-
-                        intersectionPoints.Add(p0);
-                        if (hasSecond)
-                            intersectionPoints.Add(p1);
-                    }
-                }
-
-                // Order the intersection points along the original line
-                List<Vector2> orderedPoints = new List<Vector2> { originalLine.lineStartPt };
-
-                foreach (var p in intersectionPoints.OrderBy(pt => (pt - originalLine.lineStartPt).LengthSquared))
-                {
-                    if ((p - orderedPoints[orderedPoints.Count - 1]).LengthSquared > 1e-12)
-                        orderedPoints.Add(p);
-                }
-
-                if ((originalLine.lineEndPt - orderedPoints[orderedPoints.Count - 1]).LengthSquared > 1e-12)
-                {
-                    // Final intersection point is not too close to the last point
-                    orderedPoints.Add(originalLine.lineEndPt);
-                }
-                else
-                {
-                    orderedPoints[orderedPoints.Count - 1] = originalLine.lineEndPt;  // snap last
-                }
-
-
-                // Create new lines from the ordered points
-                for (int i = 0; i < orderedPoints.Count - 1; i++)
-                {
-                    Vector2 startPt = orderedPoints[i];
-                    Vector2 endPt = orderedPoints[i + 1];
-                    // Create a new line segment
+                    // Create a new line segment from startPt to pt
                     line_store newLine = new line_store
                     {
                         line_id = 0,
                         lineStartPt = startPt,
-                        lineEndPt = endPt
+                        lineEndPt = pt
                     };
-
                     new_lines.Add(newLine);
+
+                    // Update startPt for the next segment
+                    startPt = pt;
+                    currentT = tLine;
                 }
 
+                // Add the last line segment from the last intersection point to the original line's end point
+                line_store lastLine = new line_store
+                {
+                    line_id = 0,
+                    lineStartPt = startPt,
+                    lineEndPt = originalLine.lineEndPt
+                };
+                new_lines.Add(lastLine);
             }
-
 
             // Create a new list to hold the split ellipses
             List<ellipse_store> new_ellipses = new List<ellipse_store>();
 
-            foreach (var kvp in ellipseline_intersections)
+            foreach (var kvp in ellipse_line_intersections)
             {
                 int ellipseId = kvp.Key;
-                List<int> intersectionLineIds = kvp.Value;
-                ellipse_store originalEllipse = ellipse_data.ellipseMap[ellipseId];
+                List<(double tLine, double tEllipse, Vector2 point)> ellipse_intersection_data = kvp.Value;
 
-                // Collect angles (not points) — the split is in angle space, so
-                // deriving angles here and deduping on the angle is the right unit.
-                var hitAngles = new List<double>();
-                foreach (int intersectingLineId in intersectionLineIds)
+                ellipse_intersection_data.Sort((a, b) => a.tEllipse.CompareTo(b.tEllipse));
+
+                // Dedupe near-duplicate tLine within PT_TOL-equivalent in t space.
+                ellipse_intersection_data = DedupeByKey(ellipse_intersection_data, h => h.tParam2, tol: 1e-9);
+
+                // Get the original ellipse
+                ellipse_store originalellipse = ellipse_data.ellipseMap[ellipseId];
+
+                double StartAngle = originalellipse.startParameter;
+
+                foreach (var (tLine, tEllipse, pt) in ellipse_intersection_data)
                 {
-                    line_store intersectingLine = line_data.lineMap[intersectingLineId];
-
-                    Vector2 p0, p1;
-                    bool hasSecond;
-                    if (originalEllipse.type == 0)
+                    // Create a new circular arc segment from startAngle to EndAngle
+                    ellipse_store newLine = new ellipse_store
                     {
-                        GetLineEllipseIntersectionPoints(intersectingLine.lineStartPt, intersectingLine.lineEndPt,
-                            originalEllipse.ellipseCenterPt, (float)originalEllipse.ellipseMajorAxis, (float)originalEllipse.ellipseMinorAxis,
-                            (float)originalEllipse.ellipseRotationAngle,
-                            out p0, out p1, out hasSecond);
-                    }
-                    else
-                    {
-                        GetLineEllipticalArcIntersectionPoints(intersectingLine.lineStartPt, intersectingLine.lineEndPt,
-                            originalEllipse.ellipseCenterPt, (float)originalEllipse.ellipseMajorAxis, (float)originalEllipse.ellipseMinorAxis,
-                            (float)originalEllipse.ellipseRotationAngle,
-                            (float)originalEllipse.startParameter, (float)originalEllipse.endParameter,
-                            out p0, out p1, out hasSecond);
-                    }
+                        ellipse_id = 0,
+                        ellipseCenterPt = originalellipse.ellipseCenterPt,
+                        ellipseMajorAxis = originalellipse.ellipseMajorAxis,
+                        ellipseMinorAxis = originalellipse.ellipseMinorAxis,
+                        ellipseRotationAngle = originalellipse.ellipseRotationAngle,
+                        startParameter = StartAngle,
+                        endParameter = tEllipse,
+                        type = 1
+                    };
+                    new_ellipses.Add(newLine);
 
-                    hitAngles.Add(EllipsePointAngle(p0, originalEllipse.ellipseCenterPt, originalEllipse.ellipseMajorAxis,
-                        originalEllipse.ellipseMinorAxis, originalEllipse.ellipseRotationAngle));
-
-                    if (hasSecond)
-                        hitAngles.Add(EllipsePointAngle(p1, originalEllipse.ellipseCenterPt, originalEllipse.ellipseMajorAxis,
-                            originalEllipse.ellipseMinorAxis, originalEllipse.ellipseRotationAngle));
+                    // Update startAngle for the next segment
+                    StartAngle = tEllipse;
                 }
 
-                if (originalEllipse.type == 0)
+                // Add the last circular arc segment from the last intersection point to the original circle's end angle
+                ellipse_store lastEllipse = new ellipse_store
                 {
-                    // Full circle: need >= 2 distinct hit angles to split.
-                    // Normalize, sort, dedup.
-                    var angles = hitAngles
-                        .Select(Normalize)
-                        .OrderBy(a => a)
-                        .ToList();
-
-                    // Dedup within eps.
-                    var distinct = new List<double>();
-                    foreach (double a in angles)
-                    {
-                        if (distinct.Count == 0 || Math.Abs(a - distinct[distinct.Count - 1]) > 1e-9)
-                            distinct.Add(a);
-                    }
-
-                    if (distinct.Count < 2)
-                    {
-                        // 0 or 1 crossing: ellipse stays whole (no topological change).
-                        new_ellipses.Add(originalEllipse);
-                    }
-                    else
-                    {
-                        // Emit one arc per gap, including the wrap-around gap.
-                        for (int i = 0; i < distinct.Count; i++)
-                        {
-                            double a0 = distinct[i];
-                            double a1 = distinct[(i + 1) % distinct.Count];
-                            new_ellipses.Add(new ellipse_store
-                            {
-                                ellipse_id = 0,
-                                ellipseCenterPt = originalEllipse.ellipseCenterPt,
-                                ellipseMajorAxis = originalEllipse.ellipseMajorAxis,
-                                ellipseMinorAxis = originalEllipse.ellipseMinorAxis,
-                                ellipseRotationAngle = originalEllipse.ellipseRotationAngle,
-                                type = 1,
-                                startParameter = (float)a0,
-                                endParameter = (float)a1
-                            });
-                        }
-                    }
-                }
-                else if (originalEllipse.type == 1)
-                {
-                    // Arc: the arc's own endpoints are already nodes, so the split
-                    // angles are {startA, hit..., endAngle}, filtered to the sweep,
-                    // deduped, and snapped to the endpoints.
-                    double startA = Normalize(originalEllipse.startParameter);
-                    double endA = Normalize(originalEllipse.endParameter);
-                    double sweep = CCWSweep(startA, endA);   // in (0, 2π)
-
-                    // Build the ordered list of split angles.
-                    // rel = CCW distance from startA, in [0, sweep].
-                    var rel = new List<double> { 0.0 };       // startA is rel 0
-                    foreach (double a in hitAngles)
-                    {
-                        double r = CCWSweep(startA, Normalize(a));
-                        if (r > 1e-9 && r < sweep - 1e-9)     // strictly inside
-                            rel.Add(r);
-                    }
-                    rel.Add(sweep);                            // endA is rel sweep
-
-                    rel.Sort();
-
-                    // Dedup within eps on the rel axis.
-                    var relDistinct = new List<double>();
-                    foreach (double r in rel)
-                    {
-                        if (relDistinct.Count == 0 || Math.Abs(r - relDistinct[relDistinct.Count - 1]) > 1e-9)
-                            relDistinct.Add(r);
-                    }
-
-                    // Convert back to absolute angles. Snap first/last to the arc's
-                    // own endpoints so a T-junction at the endpoint does not create
-                    // a ~1e-9 sub-arc.
-                    var splitAngles = new List<double>(relDistinct.Count);
-                    for (int i = 0; i < relDistinct.Count; i++)
-                    {
-                        if (i == 0) splitAngles.Add(startA);
-                        else if (i == relDistinct.Count - 1) splitAngles.Add(endA);
-                        else splitAngles.Add(Normalize(startA + relDistinct[i]));
-                    }
-
-                    // If no interior hits, keep the arc unchanged.
-                    if (splitAngles.Count <= 2)
-                    {
-                        new_ellipses.Add(originalEllipse);
-                    }
-                    else
-                    {
-                        for (int i = 0; i < splitAngles.Count - 1; i++)
-                        {
-                            new_ellipses.Add(new ellipse_store
-                            {
-                                ellipse_id = 0,
-                                ellipseCenterPt = originalEllipse.ellipseCenterPt,
-                                ellipseMajorAxis = originalEllipse.ellipseMajorAxis,
-                                ellipseMinorAxis = originalEllipse.ellipseMinorAxis,
-                                ellipseRotationAngle = originalEllipse.ellipseRotationAngle,
-                                type = 1,
-                                startParameter = (float)splitAngles[i],
-                                endParameter = (float)splitAngles[i + 1]
-                            });
-                        }
-                    }
-                }
+                    ellipse_id = 0,
+                    ellipseCenterPt = originalellipse.ellipseCenterPt,
+                    ellipseMajorAxis = originalellipse.ellipseMajorAxis,
+                    ellipseMinorAxis = originalellipse.ellipseMinorAxis,
+                    ellipseRotationAngle = originalellipse.ellipseRotationAngle,
+                    startParameter = StartAngle,
+                    endParameter = originalellipse.endParameter,
+                    type = 1
+                };
+                new_ellipses.Add(lastEllipse);
             }
 
 
 
-            // Clear the original lines and add the new split lines
-            line_data.clear_lines();
+            // Remove the original lines that have been split from the line data
+            foreach (var kvp in lineellipse_intersections)
+            {
+                int lineId = kvp.Key;
+                line_data.remove_line(lineId);
+            }
 
-            int LineId = 0;
 
+            // Remove the original ellipses that have been split from the ellipse data
+            foreach (var kvp in ellipse_line_intersections)
+            {
+                int ellipseId = kvp.Key;
+                ellipse_data.remove_ellipse(ellipseId);
+            }
+
+
+            HashSet<int> line_id_list = new HashSet<int>();
+            foreach (int lineId in line_data.lineMap.Keys)
+            {
+                line_id_list.Add(lineId);
+            }
+
+
+            HashSet<int> ellipse_id_list = new HashSet<int>();
+            foreach (int ellipseId in ellipse_data.ellipseMap.Keys)
+            {
+                ellipse_id_list.Add(ellipseId);
+            }
+
+
+            // Add the new split lines
             foreach (var newLine in new_lines)
             {
+                int LineId = GetUniqueId(line_id_list);
                 line_data.add_line(LineId, newLine.lineStartPt, newLine.lineEndPt);
-                LineId++;
             }
 
-            // Clear the original ellipses and add the new split ellipses
-            ellipse_data.clear_ellipses();
-
-            int EllipseId = 0;
-
+            // Add the new split ellipses
             foreach (var newEllipse in new_ellipses)
             {
+                int EllipseId = GetUniqueId(ellipse_id_list);
                 ellipse_data.add_ellipse(EllipseId, newEllipse.ellipseCenterPt, newEllipse.ellipseMajorAxis, newEllipse.ellipseMinorAxis,
                     newEllipse.ellipseRotationAngle, newEllipse.type, newEllipse.startParameter, newEllipse.endParameter);
-
-                EllipseId++;
             }
 
         }
-
 
 
         public static void Line_Spline_Intersection_and_Splitting(ref linelist_store line_data, ref splinelist_store spline_data)
@@ -865,7 +611,9 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
                     for (int k = 0; k < line_intersection_param_t.Count; k++)
                     {
-                        var hit = (line_intersection_param_t[k], spline_intersection_param_t[k], intersection_points[k]);
+                        (double tLine, double tSpline, Vector2 point) hit = 
+                            (line_intersection_param_t[k], spline_intersection_param_t[k], intersection_points[k]);
+
                         linespline_intersections[line.line_id].Add(hit);
                         splineline_intersections[spline.spline_id].Add(hit);
                     }
@@ -880,16 +628,21 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             foreach (var kvp in linespline_intersections)
             {
                 int lineId = kvp.Key;
-                List<double> intersectionparam_t = kvp.Value;
+                List<(double tLine, double tSpline, Vector2 point)> line_intersection_data = kvp.Value;
+
+                line_intersection_data.Sort((a, b) => a.tLine.CompareTo(b.tLine));
+
+                // Dedupe near-duplicate tLine within PT_TOL-equivalent in t space.
+                line_intersection_data = DedupeByKey(line_intersection_data, h => h.tParam1, tol: 1e-9);
+
 
                 // Get the original line
                 line_store originalLine = line_data.lineMap[lineId];
 
-                List<Vector2> intersectionPoints = linespline_intersection_points[lineId];
-
                 Vector2 startPt = originalLine.lineStartPt;
+                double currentT = 0.0;
 
-                foreach (Vector2 pt in intersectionPoints)
+                foreach (var (tLine, tSpline, pt) in line_intersection_data)
                 {
                     // Create a new line segment from startPt to pt
                     line_store newLine = new line_store
@@ -902,6 +655,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
                     // Update startPt for the next segment
                     startPt = pt;
+                    currentT = tLine;
                 }
 
                 // Add the last line segment from the last intersection point to the original line's end point
@@ -914,48 +668,106 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                 new_lines.Add(lastLine);
             }
 
+
             // Create a new list to hold the split splines
             List<spline_store> new_splines = new List<spline_store>();
 
             foreach(var kvp in splineline_intersections)
             {
                 int splineId = kvp.Key;
-                List<double> intersectionparam_t = kvp.Value;
+                List<(double tLine, double tSpline, Vector2 point)> spline_intersection_data = kvp.Value;
+
+                spline_intersection_data.Sort((a, b) => a.tSpline.CompareTo(b.tSpline));
+
+                spline_intersection_data = DedupeByKey(spline_intersection_data, h => h.tParam2, tol: 1e-9);
 
                 // Get the original spline
                 spline_store originalSpline = spline_data.splineMap[splineId];
 
-                //double uMin = originalSpline.knots[originalSpline.degree];
-                //double uMax = originalSpline.knots[originalSpline.controlPoints.Count];
+                int p = originalSpline.degree;
+                int nCp = originalSpline.controlPoints.Count - 1;
+                double uMin = originalSpline.knots[p];
+                double uMax = originalSpline.knots[nCp + 1];
+                double span = uMax - uMin;
 
-                List<Vector2> intersectionPoints = splineline_intersection_points[splineId];
+                // Endpoints of the spline (true curve endpoints).
+                Vector2 splineStartPt = originalSpline.GetSplinePoint(uMin);    // == PointAt(0)
+                Vector2 splineEndPt = originalSpline.GetSplinePoint(uMax);      // == PointAt(1)
 
-                Vector2 startPt = originalSpline.GetSplinePoint(0);
+                // Create k+1 pieces: [uMin, u1], [u1, u2], ..., [uk, uMax]
+                Vector2 prevPt = splineStartPt;
+                double prevU = uMin;
 
-                int k = 0;
-                foreach (double param_t in intersectionparam_t)
+                //   public void add_spline(int splineID, int degree, List<Vector2> controlPoints, List<double> weights,
+                // List<double> knots, bool isClosed, bool isPeriodic, bool isRational, List< Vector2 > fitPoints)
+
+                foreach (var (tLine, tSpline, pt) in spline_intersection_data)
                 {
-                    Vector2 pt = intersectionPoints[k];
+                    // Create a new spline segment from prevU to tSpline
+                    //spline_store newspline = new spline_store
+                    //{
+                    //    spline_id = 0,
+                    //    degree = originalSpline.degree,
+                    //    controlPoints = new List<Vector2>(originalSpline.controlPoints),
+                    //    weights = new List<double>(originalSpline.weights),
+                    //    knots = new List<double>(originalSpline.knots),
+                    //    isClosed =false,
+                    //    isPeriodic = originalSpline.isPeriodic,
+                    //    isRational = originalSpline.isRational,
+                    //    fitPoints = null,
+                    //};
 
-                    // Using the param_t, split the spline into two segments
 
+// Exact knot insertion + de Casteljau split
+// Convert the spline to Bézier form(per knot span), then split each Bézier at the local parameter.
+// Then assemble the split pieces back into B-spline form, or keep them as Bézier pieces
 
-
-                    // Update startPt for the next segment
-                    startPt = pt;
-                    k++;
-
+                    // new_splines.Add(newspline);
                 }
 
+                // Last spline segment from last intersection to spline end
+                //spline_store lastSpline = new spline_store
+                //{
+                //    spline_id = 0,
+                //    degree = originalSpline.degree,
+                //    controlPoints = new List<Vector2>(originalSpline.controlPoints),
+                //    weights = new List<double>(originalSpline.weights),
+                //    knots = new List<double>(originalSpline.knots),
+                //    isClosed = false,
+                //    isPeriodic = originalSpline.isPeriodic,
+                //    isRational = originalSpline.isRational,
+                //    fitPoints = null,
+                //};
 
+                //new_splines.Add(lastSpline);
             }
 
 
+            // Clear the original lines and add the new split lines
+            line_data.clear_lines();
 
+            int LineId = 0;
+
+            foreach (var newLine in new_lines)
+            {
+                line_data.add_line(LineId, newLine.lineStartPt, newLine.lineEndPt);
+                LineId++;
+            }
+
+            //// Clear the original splines and add the new split splines
+            //spline_data.clear_splines();
+
+            //int SplineId = 0;
+
+            //foreach (var newSpline in new_splines)
+            //{
+            //    spline_data.add_spline(SplineId, newSpline.degree, newSpline.controlPoints, newSpline.weights,
+            //        newSpline.knots, newSpline.isClosed, newSpline.isPeriodic, newSpline.isRational, newSpline.fitPoints);
+            //    SplineId++;
+            //}
 
 
         }
-
 
 
 
@@ -1299,66 +1111,69 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         }
 
 
-        #region "Line - Line Helper Functions"
 
         /// <summary>
-        /// Returns true iff segments (p1,p2) and (p3,p4) cross transversally
-        /// at a point strictly inside both segments' spans (within eps slack).
-        /// Collinear overlaps return false — use TryGetCollinearOverlap for those.
+        /// Returns the smallest non-negative integer not currently in <paramref name="idList"/>,
+        /// and records it in the set so subsequent calls return different ids.
         /// </summary>
-        public static bool DoLineSegmentsIntersect(
-            Vector2 p1, Vector2 p2, Vector2 p3, Vector2 p4, double eps = 1e-9)
+        private static int GetUniqueId(HashSet<int> idList)
         {
-            double d1x = p2.X - p1.X, d1y = p2.Y - p1.Y;
-            double d2x = p4.X - p3.X, d2y = p4.Y - p3.Y;
-
-            double len1sq = d1x * d1x + d1y * d1y;
-            double len2sq = d2x * d2x + d2y * d2y;
-            if (len1sq < eps * eps || len2sq < eps * eps)
-                return false;                       // degenerate segment
-
-            double cross = d1x * d2y - d1y * d2x;   // d1 x d2
-            double scale = Math.Sqrt(len1sq * len2sq);
-            if (Math.Abs(cross) < eps * Math.Max(scale, 1.0))
-                return false;                       // parallel (incl. collinear)
-
-            double rx = p3.X - p1.X, ry = p3.Y - p1.Y;
-            double t = (rx * d2y - ry * d2x) / cross;
-            double s = (rx * d1y - ry * d1x) / cross;
-
-            return t >= -eps && t <= 1.0 + eps
-                && s >= -eps && s <= 1.0 + eps;
+            int candidate = 0;
+            while (idList.Contains(candidate))
+                candidate++;
+            idList.Add(candidate);
+            return candidate;
         }
 
-        /// <summary>
-        /// Computes the transversal intersection point of two segments.
-        /// Assumes DoLinesIntersect returned true for the same inputs
-        /// (same eps). Returns (0,0) if the inputs are not a proper
-        /// intersection — callers MUST gate on DoLinesIntersect.
+
+
+
+        #region "Line - Line Helper Functions"
+
+          /// <summary>
+        /// Computes the transversal intersection point and parameters of two segments.
         /// </summary>
-        public static Vector2 GetLineSegmentIntersectionPoint(
-            Vector2 p1, Vector2 p2, Vector2 p3, Vector2 p4, double eps = 1e-9)
+        public static void GetLineLineIntersectionParameters(
+            Vector2 p1, Vector2 p2, Vector2 p3, Vector2 p4, 
+            out List<double> t1, out List<double> t2, out List<Vector2> point,
+            double eps = 1e-9)
         {
+
+            t1 = new List<double>();
+            t2 = new List<double>();
+            point = new List<Vector2>();
+
             double d1x = p2.X - p1.X, d1y = p2.Y - p1.Y;
             double d2x = p4.X - p3.X, d2y = p4.Y - p3.Y;
 
-            double cross = d1x * d2y - d1y * d2x;
-            double scale = Math.Sqrt((d1x * d1x + d1y * d1y) * (d2x * d2x + d2y * d2y));
-            if (Math.Abs(cross) < eps * Math.Max(scale, 1.0))
-                return new Vector2(0, 0);           // parallel
+            double len1 = Math.Sqrt(d1x * d1x + d1y * d1y);
+            double len2 = Math.Sqrt(d2x * d2x + d2y * d2y);
+            if (len1 < 1e-15 || len2 < 1e-15) return;   // degenerate segment
+
+            double cross = d1x * d2y - d1y * d2x;       // = cross(d1, d2)
+            double scale = len1 * len2;
+            if (Math.Abs(cross) < eps * scale) return;  // parallel
 
             double rx = p3.X - p1.X, ry = p3.Y - p1.Y;
-            double t = (rx * d2y - ry * d2x) / cross;
 
-            // Snap to the endpoints when the intersection is within eps of a vertex.
-            // This prevents 1e-12-length stubs that become degree-1 nodes and get
-            // pruned, disconnecting the graph.
-            if (t < eps) t = 0.0;
-            else if (t > 1 - eps) t = 1.0;
+            // Correct formulas:
+            //   t1 = cross(r, d2) / cross(d1, d2)
+            //   t2 = cross(r, d1) / cross(d1, d2)
+            double t_1 = (rx * d2y - ry * d2x) / cross;
+            double t_2 = (rx * d1y - ry * d1x) / cross;
 
-            return new Vector2(
-                (float)(p1.X + t * d1x),
-                (float)(p1.Y + t * d1y));
+            // Range check (with tolerance), then snap to endpoints.
+            if (t_1 < -eps || t_1 > 1 + eps) return;
+            if (t_2 < -eps || t_2 > 1 + eps) return;
+            if (t_1 < 0) t_1 = 0; else if (t_1 > 1) t_1 = 1;
+            if (t_2 < 0) t_2 = 0; else if (t_2 > 1) t_2 = 1;
+
+            t1.Add(t_1);
+            t2.Add(t_2);
+            point.Add(new Vector2(
+                (float)(p1.X + t_1 * d1x),
+                (float)(p1.Y + t_1 * d1y)));
+
         }
 
 
@@ -1414,79 +1229,6 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         }
 
 
-        // Returns true iff the segment crosses the circle's boundary at least once
-        // within its span. A segment lying entirely inside or entirely outside the
-        // disk returns false (nothing to split at).
-        public static bool DoLineSegmentIntersectCircle(Vector2 start, Vector2 end, Vector2 center, float radius)
-        {
-            int n = SolveLineCircle(start, end, center, radius, out _, out _);
-            return n > 0;
-        }
-
-
-        // Returns the boundary crossing points. Valid only if
-        // DoLineSegmentIntersectCircle returned true for the same inputs.
-        // On a tangent, returns one point (the second is the same, deduped by the caller).
-        public static void GetLineCircleIntersectionPoints(Vector2 start, Vector2 end, Vector2 center, float radius,
-            out Vector2 p0, out Vector2 p1, out bool hasSecond)
-        {
-            p0 = p1 = default;
-            hasSecond = false;
-
-            int n = SolveLineCircle(start, end, center, radius, out double t0, out double t1);
-            if (n == 0) return;
-
-            Vector2 d = end - start;
-            p0 = new Vector2((float)(start.X + t0 * d.X), (float)(start.Y + t0 * d.Y));
-            if (n == 2)
-            {
-                p1 = new Vector2((float)(start.X + t1 * d.X), (float)(start.Y + t1 * d.Y));
-                hasSecond = true;
-            }
-        }
-
-
-
-        public static bool DoLineSegmentIntersectCircularArc(Vector2 start, Vector2 end, Vector2 center, float radius,
-    float startAngle, float endAngle)
-        {
-            int n = SolveLineCircle(start, end, center, radius, out double t0, out double t1);
-            if (n == 0) return false;
-
-            Vector2 d = end - start;
-
-            if (AngleInArc(PointAngle(start, d, t0, center), startAngle, endAngle)) return true;
-            if (n == 2 && AngleInArc(PointAngle(start, d, t1, center), startAngle, endAngle)) return true;
-            return false;
-        }
-
-
-
-        public static void GetLineArcIntersectionPoints(Vector2 start, Vector2 end, Vector2 center, float radius,
-            float startAngle, float endAngle,
-            out Vector2 p0, out Vector2 p1, out bool hasSecond)
-        {
-            p0 = p1 = default; hasSecond = false;
-
-            int n = SolveLineCircle(start, end, center, radius, out double t0, out double t1);
-            if (n == 0) return;
-
-            Vector2 d = end - start;
-
-            bool got0 = AngleInArc(PointAngle(start, d, t0, center), startAngle, endAngle);
-            bool got1 = n == 2 && AngleInArc(PointAngle(start, d, t1, center), startAngle, endAngle);
-
-            if (got0)
-                p0 = new Vector2((float)(start.X + t0 * d.X), (float)(start.Y + t0 * d.Y));
-            if (got1)
-            {
-                var q = new Vector2((float)(start.X + t1 * d.X), (float)(start.Y + t1 * d.Y));
-                if (got0) { p1 = q; hasSecond = true; }
-                else { p0 = q; }
-            }
-        }
-
-
 
         private static double PointAngle(Vector2 start, Vector2 d, double t, Vector2 center)
         {
@@ -1536,6 +1278,100 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         {
             return Normalize(Math.Atan2(p.Y - center.Y, p.X - center.X));
         }
+
+
+        public static void GetLineCircleIntersectionParameters(Vector2 start, Vector2 end, 
+            Vector2 center, float radius, float startAngle, float endAngle,
+            out List<double> line_intersection_param_t,
+            out List<double> circle_intersection_param_t,
+            out List<Vector2> intersection_points)
+        {
+
+            // Local lists — these are what TryHit appends to.
+            var tLineList = new List<double>();
+            var tCircleList = new List<double>();
+            var pointsList = new List<Vector2>();
+
+            int n = SolveLineCircle(start, end, center, radius, out double t0, out double t1);
+            if (n == 0)
+            {
+                // Must still assign the out parameters.
+                line_intersection_param_t = tLineList;
+                circle_intersection_param_t = tCircleList;
+                intersection_points = pointsList;
+                return;
+            }
+
+            Vector2 d = end - start;
+            double sweep = endAngle - startAngle;
+
+            void TryHit(double t)
+            {
+                if (t < -1e-12 || t > 1.0 + 1e-12) return;
+                if (t < 0.0) t = 0.0;
+                if (t > 1.0) t = 1.0;
+
+                Vector2 P_line = new Vector2(
+                    (float)(start.X + t * d.X),
+                    (float)(start.Y + t * d.Y));
+
+                double theta = Math.Atan2(P_line.Y - center.Y, P_line.X - center.X);
+                double thetaUnrolled = startAngle + NormalizeCCW(theta - startAngle);
+
+                if (thetaUnrolled < startAngle - 1e-9) return;
+                if (thetaUnrolled > startAngle + sweep + 1e-9) return;
+
+                Vector2 P_circle = new Vector2(
+                    (float)(center.X + radius * Math.Cos(thetaUnrolled)),
+                    (float)(center.Y + radius * Math.Sin(thetaUnrolled)));
+
+                Vector2 P_shared = new Vector2(
+                    0.5f * (P_line.X + P_circle.X),
+                    0.5f * (P_line.Y + P_circle.Y));
+
+                // Append to the LOCAL lists, not the out parameters.
+                tLineList.Add(t);
+                tCircleList.Add(thetaUnrolled);
+                pointsList.Add(P_shared);
+            }
+
+            TryHit(t0);
+            if (n == 2) TryHit(t1);
+
+            // Assign back to the out parameters.
+            line_intersection_param_t = tLineList;
+            circle_intersection_param_t = tCircleList;
+            intersection_points = pointsList;
+
+        }
+
+
+        // Normalize an angle to [0, 2π).
+        private static double NormalizeCCW(double a)
+        {
+            double twoPi = 2.0 * Math.PI;
+            double r = a % twoPi;
+            if (r < 0) r += twoPi;
+            return r;
+        }
+
+
+        private static List<(double tParam1, double tParam2, Vector2 point)> DedupeByKey(List<(double tParam1, double tParam2,
+            Vector2 point)> items, Func<(double tParam1, double tParam2, Vector2 point), double> keySelector,
+    double tol = 1e-9)
+        {
+            items.Sort((a, b) => keySelector(a).CompareTo(keySelector(b)));
+            var result = new List<(double tParam1, double tParam2, Vector2 point)>();
+            foreach (var it in items)
+            {
+                if (result.Count > 0 && Math.Abs(keySelector(it) - keySelector(result[result.Count - 1])) <= tol)
+                    continue;
+                result.Add(it);
+            }
+            return result;
+        }
+
+
 
         #endregion
 
@@ -1612,141 +1448,93 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         }
 
 
-        public static bool DoLineSegmentIntersectEllipse(Vector2 start, Vector2 end, Vector2 center,
-       float MajorAxis, float MinorAxis, float ellipseRotationAngle)
-        {
-            int n = SolveLineEllipse(start, end, center, MajorAxis, MinorAxis,
-                                     ellipseRotationAngle, out _, out _);
-            return n > 0;
-        }
-
-
-        public static void GetLineEllipseIntersectionPoints(Vector2 start, Vector2 end, Vector2 center,
-    float MajorAxis, float MinorAxis, float ellipseRotationAngle,
-    out Vector2 p0, out Vector2 p1, out bool hasSecond)
-        {
-            p0 = p1 = default;
-            hasSecond = false;
-
-            int n = SolveLineEllipse(start, end, center, MajorAxis, MinorAxis,
-                                     ellipseRotationAngle, out double t0, out double t1);
-            if (n == 0) return;
-
-            p0 = LinePoint(start, end, t0);
-            if (n == 2)
-            {
-                p1 = LinePoint(start, end, t1);
-                hasSecond = true;
-            }
-        }
-
-
-        public static bool DoLineSegmentIntersectEllipticalArc(
-            Vector2 start, Vector2 end, Vector2 center,
-            float MajorAxis, float MinorAxis, float ellipseRotationAngle,
-            float startAngle, float endAngle)
-        {
-            int n = SolveLineEllipse(start, end, center, MajorAxis, MinorAxis,
-                                     ellipseRotationAngle, out double t0, out double t1);
-            if (n == 0) return false;
-
-            Vector2 p0 = LinePoint(start, end, t0);
-            if (EllipseAngleInArc(
-                    EllipsePointAngle(p0, center, MajorAxis, MinorAxis, ellipseRotationAngle),
-                    startAngle, endAngle))
-                return true;
-
-            if (n == 2)
-            {
-                Vector2 p1 = LinePoint(start, end, t1);
-                if (EllipseAngleInArc(
-                        EllipsePointAngle(p1, center, MajorAxis, MinorAxis, ellipseRotationAngle),
-                        startAngle, endAngle))
-                    return true;
-            }
-            return false;
-        }
 
 
 
-        public static void GetLineEllipticalArcIntersectionPoints(
-            Vector2 start, Vector2 end, Vector2 center,
-            float MajorAxis, float MinorAxis, float ellipseRotationAngle,
+        public static void GetLineEllipseIntersectionParameters(Vector2 start, Vector2 end,
+            Vector2 center, float MajorAxis, float MinorAxis, float ellipseRotationAngle,
             float startAngle, float endAngle,
-            out Vector2 p0, out Vector2 p1, out bool hasSecond)
+            out List<double> line_intersection_param_t,
+            out List<double> ellipse_intersection_param_t,
+            out List<Vector2> intersection_points)
         {
-            p0 = p1 = default;
-            hasSecond = false;
 
-            int n = SolveLineEllipse(start, end, center, MajorAxis, MinorAxis,
-                                     ellipseRotationAngle, out double t0, out double t1);
-            if (n == 0) return;
+            // Local lists — these are what TryHit appends to.
+            var tLineList = new List<double>();
+            var tEllipseList = new List<double>();
+            var pointsList = new List<Vector2>();
+
+            int n = SolveLineEllipse(start, end, center, MajorAxis, MinorAxis, ellipseRotationAngle, out double t0, out double t1);
+            if (n == 0)
+            {
+                // Must still assign the out parameters.
+                line_intersection_param_t = tLineList;
+                ellipse_intersection_param_t = tEllipseList;
+                intersection_points = pointsList;
+                return;
+            }
 
             Vector2 d = end - start;
+            // Sweep in [0, 2π]. Handles wrap-around arcs and full ellipses.
+            double sweep = endAngle - startAngle;
+            if (sweep < 0) sweep += 2.0 * Math.PI;
 
-            // Evaluate the world points first, then test each in eccentric-anomaly space.
-            Vector2 q0 = new Vector2((float)(start.X + t0 * d.X), (float)(start.Y + t0 * d.Y));
-            bool got0 = AngleInArc(
-                EllipsePointAngle(q0, center, MajorAxis, MinorAxis, ellipseRotationAngle),
-                startAngle, endAngle);
+            double cosR = Math.Cos(ellipseRotationAngle);
+            double sinR = Math.Sin(ellipseRotationAngle);
+            const double angleEps = 1e-6;
 
-            Vector2 q1 = default;
-            bool got1 = false;
-            if (n == 2)
+            void TryHit(double t)
             {
-                q1 = new Vector2((float)(start.X + t1 * d.X), (float)(start.Y + t1 * d.Y));
-                got1 = AngleInArc(
-                    EllipsePointAngle(q1, center, MajorAxis, MinorAxis, ellipseRotationAngle),
-                    startAngle, endAngle);
+                if (t < -1e-12 || t > 1.0 + 1e-12) return;
+                if (t < 0.0) t = 0.0;
+                if (t > 1.0) t = 1.0;
+
+                Vector2 P_line = new Vector2(
+                    (float)(start.X + t * d.X),
+                    (float)(start.Y + t * d.Y));
+
+                // Transform P_line into the ellipse's local frame.
+                double dxW = P_line.X - center.X;
+                double dyW = P_line.Y - center.Y;
+                double uLocal = dxW * cosR + dyW * sinR;
+                double vLocal = -dxW * sinR + dyW * cosR;
+
+                // Eccentric anomaly (native ellipse parameter).
+                double theta = Math.Atan2(vLocal / MinorAxis, uLocal / MajorAxis);
+                double thetaUnrolled = startAngle + NormalizeCCW(theta - startAngle);
+
+                if (thetaUnrolled < startAngle - angleEps) return;
+                if (thetaUnrolled > startAngle + sweep + angleEps) return;
+
+                // For the shared point, use P_line directly. P_line is on the ellipse
+                // (up to double-precision rounding), and the ellipse's PointAt would
+                // evaluate to the same point. Using P_line avoids float roundoff noise.
+                Vector2 P_shared = P_line;
+
+                tLineList.Add(t);
+                tEllipseList.Add(thetaUnrolled);
+                pointsList.Add(P_shared);
             }
 
-            if (got0)
-            {
-                p0 = q0;
-                if (got1) { p1 = q1; hasSecond = true; }
-            }
-            else if (got1)
-            {
-                p0 = q1;
-            }
-            // If neither got0 nor got1: p0 stays default, hasSecond = false.
+            TryHit(t0);
+            if (n == 2) TryHit(t1);
+
+            line_intersection_param_t = tLineList;
+            ellipse_intersection_param_t = tEllipseList;
+            intersection_points = pointsList;
+
         }
 
 
+        //// Normalize an angle to [0, 2π).
+        //private static double NormalizeCCW(double a)
+        //{
+        //    double twoPi = 2.0 * Math.PI;
+        //    double r = a % twoPi;
+        //    if (r < 0) r += twoPi;
+        //    return r;
+        //}
 
-
-
-        // World-space point on the segment at parameter t.
-        private static Vector2 LinePoint(Vector2 start, Vector2 end, double t)
-        {
-            double dx = end.X - start.X, dy = end.Y - start.Y;
-            return new Vector2((float)(start.X + t * dx), (float)(start.Y + t * dy));
-        }
-
-
-
-        // Parameter (eccentric anomaly) of the world point P on the given ellipse, in [0, 2π).
-        private static double EllipsePointAngle(Vector2 P, Vector2 center, double a, double b, double rotation)
-        {
-            double cosT = Math.Cos(rotation), sinT = Math.Sin(rotation);
-            double ux = cosT, uy = sinT;
-            double vx = -sinT, vy = cosT;
-
-            double px = P.X - center.X, py = P.Y - center.Y;
-            double pu = px * ux + py * uy;
-            double pv = px * vx + py * vy;
-
-            double ang = Math.Atan2(pv / b, pu / a);
-            if (ang < 0) ang += 2.0 * Math.PI;
-            return ang;
-        }
-
-
-        // Same CCW test as AngleInArc, but named for clarity at the call site.
-        private static bool EllipseAngleInArc(double angle, double startAngle, double endAngle, double eps = 1e-9)
-        {
-            return AngleInArc(angle, startAngle, endAngle, eps);
-        }
 
 
         #endregion
@@ -2679,6 +2467,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             // ---- 4. Sort by line parameter (stable order for downstream) ----
             SortByLineParam(line_intersection_param_t, spline_intersection_param_t, intersection_points);
         }
+
 
 
         #endregion

@@ -121,6 +121,8 @@
   <ItemGroup>
     <None Include="Resources\Nova_Propulsion_logo_main2.png" />
   </ItemGroup>
-  <ItemGroup />
+  <ItemGroup>
+    <Content Include="src\model_store\drawing_objects\junk.txt" />
+  </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>
