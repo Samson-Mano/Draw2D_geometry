@@ -335,7 +335,7 @@ namespace dxf_to_surface.src.events_handler
                         CenterPtId = centerPtId,
                         Radius = radius,
                         startAngle = 0.0,
-                        endAngle = 360.0,
+                        endAngle = 2.0 * Math.PI,
                         type = 0 // Mark as circle
                     };
 
@@ -366,12 +366,13 @@ namespace dxf_to_surface.src.events_handler
 
                     int centerPtId = GetOrAddPoint(allDxfPoints, centerPt);
 
+                    // DXF circle angles are in degrees, convert to radians for internal representation
                     var arc = new DxfCircle
                     {
                         CenterPtId = centerPtId,
                         Radius = radius,
-                        startAngle = startAng,
-                        endAngle = endAng,
+                        startAngle = startAng * (Math.PI / 180.0),
+                        endAngle = endAng * (Math.PI / 180.0),
                         type = 1 // Mark as arc
                     };
 
@@ -408,6 +409,8 @@ namespace dxf_to_surface.src.events_handler
 
                         j += 2;
                     }
+
+                    // DXF elliptial start and end parameters are in radians, so no conversion needed
 
                     double majorLen = Math.Sqrt(majorX * majorX + majorY * majorY);
                     double minorLen = majorLen * ratio;

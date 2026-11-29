@@ -353,6 +353,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             };
 
             splineMap.Add(splineID, spline);
+            splineCount++;
         }
 
 
@@ -362,6 +363,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             if (splineMap.ContainsKey(splineID))
             {
                 splineMap.Remove(splineID);
+                splineCount--;
             }
         }
 

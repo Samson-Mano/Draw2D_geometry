@@ -25,6 +25,8 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
         public int type; // 0 for full ellipse, 1 for elliptical arc
 
+
+        // Note that the start and end parameters are in radians. For a full ellipse, startParameter = 0 and endParameter = 2π.
         public double startParameter;
         public double endParameter;
 

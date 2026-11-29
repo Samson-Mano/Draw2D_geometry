@@ -699,3 +699,723 @@
         {
             return AngleInArc(angle, startAngle, endAngle, eps);
         }
+
+
+
+
+
+
+//____________________________________________________________________________________________________________________
+//____________________________________________________________________________________________________________________
+//____________________________________________________________________________________________________________________
+//____________________________________________________________________________________________________________________
+// Circle - Circle
+     
+
+            // Create a new list to hold the split circles
+            List<circle_store> new_circles = new List<circle_store>();
+
+
+            foreach (var kvp in circle_intersections)
+            {
+                circle_store originalCircle = circle_data.circleMap[kvp.Key];
+                List<int> intersectingIds = kvp.Value;
+
+                // Collect hit angles (not points).
+                var hitAngles = new List<double>();
+                foreach (int id in intersectingIds)
+                {
+                    var other = circle_data.circleMap[id];
+                    GetArcArcIntersectionPoints(
+                        originalCircle.circleCenterPt, (float)originalCircle.circleRadius,
+                        (float)originalCircle.startAngle, (float)originalCircle.endAngle,
+                        other.circleCenterPt, (float)other.circleRadius,
+                        (float)other.startAngle, (float)other.endAngle,
+                        out var p0, out var p1, out bool hasSecond);
+                    if (p0 != default) hitAngles.Add(PointAngle(p0, originalCircle.circleCenterPt));
+                    if (hasSecond) hitAngles.Add(PointAngle(p1, originalCircle.circleCenterPt));
+                }
+
+                if (originalCircle.type == 0)
+                {
+                    var distinct = DedupSorted(hitAngles.Select(Normalize).OrderBy(a => a).ToList(), 1e-9);
+                    if (distinct.Count < 2) { new_circles.Add(originalCircle); continue; }
+                    for (int i = 0; i < distinct.Count; i++)
+                    {
+                        double a0 = distinct[i], a1 = distinct[(i + 1) % distinct.Count];
+                        new_circles.Add(MakeArc(originalCircle, a0, a1));
+                    }
+                }
+                else
+                {
+                    double startA = Normalize(originalCircle.startAngle);
+                    double endA = Normalize(originalCircle.endAngle);
+                    double sweep = CCWSweep(startA, endA);
+                    var rel = new List<double> { 0.0 };
+                    foreach (double a in hitAngles)
+                    {
+                        double r = CCWSweep(startA, Normalize(a));
+                        if (r > 1e-9 && r < sweep - 1e-9) rel.Add(r);
+                    }
+                    rel.Add(sweep);
+                    rel.Sort();
+                    var relDistinct = DedupSorted(rel, 1e-9);
+                    if (relDistinct.Count <= 2) { new_circles.Add(originalCircle); continue; }
+                    var splitAngles = new List<double>();
+                    for (int i = 0; i < relDistinct.Count; i++)
+                    {
+                        if (i == 0) splitAngles.Add(startA);
+                        else if (i == relDistinct.Count - 1) splitAngles.Add(endA);
+                        else splitAngles.Add(Normalize(startA + relDistinct[i]));
+                    }
+                    for (int i = 0; i < splitAngles.Count - 1; i++)
+                        new_circles.Add(MakeArc(originalCircle, splitAngles[i], splitAngles[i + 1]));
+                }
+            }
+
+
+
+            // Clear the original circles and add the new split circles
+            circle_data.clear_circles();
+
+            int CircleId = 0;
+
+            foreach (var newCircle in new_circles)
+            {
+                circle_data.add_circle(CircleId, newCircle.circleCenterPt, newCircle.circleRadius,
+                    newCircle.startAngle, newCircle.endAngle, newCircle.type);
+                CircleId++;
+            }
+
+
+
+//____________________________________________________________________________________________________________________
+//____________________________________________________________________________________________________________________
+//____________________________________________________________________________________________________________________
+//____________________________________________________________________________________________________________________
+// Circle - Ellipse
+
+
+        public static void Circle_Ellipse_Intersection_and_Splitting(ref circlelist_store circle_data, ref ellipselist_store ellipse_data)
+        {
+
+            // Perform circle-ellipse intersection and splitting
+            // Circle - Ellipse Intersection and Splitting
+
+            // Dictionary to store circle id and their corresponding
+            Dictionary<int, List<int>> circleellipse_intersections = new Dictionary<int, List<int>>();
+            Dictionary<int, List<int>> ellipsecircle_intersections = new Dictionary<int, List<int>>();
+
+            // Create a list of circles to process
+            foreach (var circle in circle_data.circleMap.Values)
+            {
+                circleellipse_intersections[circle.circle_id] = new List<int>();
+            }
+
+            // Create a list of ellipses to process
+            foreach (var ellipse in ellipse_data.ellipseMap.Values)
+            {
+                ellipsecircle_intersections[ellipse.ellipse_id] = new List<int>();
+            }
+
+
+
+            for (int i = 0; i < circle_data.circleMap.Count; i++)
+            {
+                circle_store circle1 = circle_data.circleMap.ElementAt(i).Value;
+
+                for (int j = 0; j < ellipse_data.ellipseMap.Count; j++)
+                {
+                    ellipse_store ellipse = ellipse_data.ellipseMap.ElementAt(j).Value;
+
+                    if (DoCircleEllipseIntersect(circle1.circleCenterPt, (float)circle1.circleRadius,
+                        (float)circle1.startAngle, (float)circle1.endAngle,
+                        ellipse.ellipseCenterPt, (float)ellipse.ellipseMajorAxis,
+                        (float)ellipse.ellipseMinorAxis, (float)ellipse.ellipseRotationAngle,
+                        (float)ellipse.startParameter, (float)ellipse.endParameter))
+                    {
+                        // Store the intersection information
+                        circleellipse_intersections[circle1.circle_id].Add(ellipse.ellipse_id);
+                        ellipsecircle_intersections[ellipse.ellipse_id].Add(circle1.circle_id);
+                    }
+                }
+            }
+
+
+            // --- Split circles ---
+            var new_circles = new List<circle_store>();
+            foreach (var kvp in circleellipse_intersections)
+            {
+                circle_store originalCircle = circle_data.circleMap[kvp.Key];
+
+                var hitAngles = new List<double>();
+                foreach (int ellipseId in kvp.Value)
+                {
+                    ellipse_store ellipse = ellipse_data.ellipseMap[ellipseId];
+                    GetCircleEllipseIntersectionPoints(
+                        originalCircle.circleCenterPt, (float)originalCircle.circleRadius,
+                        (float)originalCircle.startAngle, (float)originalCircle.endAngle,
+                        ellipse.ellipseCenterPt,
+                        (float)ellipse.ellipseMajorAxis, (float)ellipse.ellipseMinorAxis,
+                        (float)ellipse.ellipseRotationAngle,
+                        (float)ellipse.startParameter, (float)ellipse.endParameter,
+                        out var pts);
+                    foreach (var p in pts)
+                        hitAngles.Add(PointAngle(p, originalCircle.circleCenterPt));
+                }
+                SplitCircleAtAngles(originalCircle, hitAngles, new_circles);
+            }
+
+
+
+            // --- Split ellipses ---
+            var new_ellipses = new List<ellipse_store>();
+            foreach (var kvp in ellipsecircle_intersections)
+            {
+                ellipse_store originalEllipse = ellipse_data.ellipseMap[kvp.Key];
+
+                var hitParams = new List<double>();   // eccentric anomalies
+                foreach (int circleId in kvp.Value)
+                {
+                    circle_store circle = circle_data.circleMap[circleId];
+                    GetCircleEllipseIntersectionPoints(
+                        circle.circleCenterPt, (float)circle.circleRadius,
+                        (float)circle.startAngle, (float)circle.endAngle,
+                        originalEllipse.ellipseCenterPt,
+                        (float)originalEllipse.ellipseMajorAxis, (float)originalEllipse.ellipseMinorAxis,
+                        (float)originalEllipse.ellipseRotationAngle,
+                        (float)originalEllipse.startParameter, (float)originalEllipse.endParameter,
+                        out var pts);
+                    foreach (var p in pts)
+                        hitParams.Add(EllipsePointAngle(
+                            p, originalEllipse.ellipseCenterPt,
+                            originalEllipse.ellipseMajorAxis, originalEllipse.ellipseMinorAxis,
+                            originalEllipse.ellipseRotationAngle));
+                }
+                SplitEllipseAtParameters(originalEllipse, hitParams, new_ellipses);
+            }
+
+
+            // Clear the original circles and add the new split circles
+            circle_data.clear_circles();
+
+            int CircleId = 0;
+
+            foreach (var newCircle in new_circles)
+            {
+                circle_data.add_circle(CircleId, newCircle.circleCenterPt, newCircle.circleRadius,
+                    newCircle.startAngle, newCircle.endAngle, newCircle.type);
+                CircleId++;
+            }
+
+
+
+            // Clear the original ellipses and add the new split ellipses
+            ellipse_data.clear_ellipses();
+
+            int EllipseId = 0;
+
+            foreach (var newEllipse in new_ellipses)
+            {
+                ellipse_data.add_ellipse(EllipseId, newEllipse.ellipseCenterPt, newEllipse.ellipseMajorAxis, newEllipse.ellipseMinorAxis,
+                    newEllipse.ellipseRotationAngle, newEllipse.type, newEllipse.startParameter, newEllipse.endParameter);
+
+                EllipseId++;
+            }
+
+        }
+
+
+       
+
+        /// <summary>
+        /// Returns true iff the two arcs (or circles, if startAngle == endAngle meaning
+        /// full circle — see note) share at least one intersection point.
+        /// Angles are radians, CCW, arc convention [startAngle, endAngle] with wrap.
+        /// </summary>
+        private static bool DoArcsIntersect(
+            Vector2 center1, float radius1, float startAngle1, float endAngle1,
+            Vector2 center2, float radius2, float startAngle2, float endAngle2,
+            double eps = 1e-9)
+        {
+            // --- Step 1: solve the two-circle intersection ---
+            if (!TryIntersectTwoCircles(center1, radius1, center2, radius2,
+                                        out Vector2 p0, out Vector2 p1,
+                                        out bool hasSecond, eps))
+                return false;
+
+            // --- Step 2: filter by arc angular spans ---
+            if (AngleInArc(PointAngle(p0, center1), startAngle1, endAngle1) &&
+                AngleInArc(PointAngle(p0, center2), startAngle2, endAngle2))
+                return true;
+
+            if (hasSecond)
+            {
+                if (AngleInArc(PointAngle(p1, center1), startAngle1, endAngle1) &&
+                    AngleInArc(PointAngle(p1, center2), startAngle2, endAngle2))
+                    return true;
+            }
+            return false;
+        }
+
+        public static void GetArcArcIntersectionPoints(
+            Vector2 center1, float radius1, float startAngle1, float endAngle1,
+            Vector2 center2, float radius2, float startAngle2, float endAngle2,
+            out Vector2 p0, out Vector2 p1, out bool hasSecond)
+        {
+            p0 = p1 = default; hasSecond = false;
+
+            if (!TryIntersectTwoCircles(center1, radius1, center2, radius2,
+                                        out Vector2 q0, out Vector2 q1, out bool two, 1e-9))
+                return;
+
+            bool got0 = AngleInArc(PointAngle(q0, center1), startAngle1, endAngle1)
+                     && AngleInArc(PointAngle(q0, center2), startAngle2, endAngle2);
+            bool got1 = two
+                     && AngleInArc(PointAngle(q1, center1), startAngle1, endAngle1)
+                     && AngleInArc(PointAngle(q1, center2), startAngle2, endAngle2);
+
+            if (got0) { p0 = q0; if (got1) { p1 = q1; hasSecond = true; } }
+            else if (got1) { p0 = q1; }
+        }
+
+
+        // Removes consecutive duplicates within `eps` from a sorted list.
+        // Returns a new list; the input is not modified.
+        private static List<double> DedupSorted(List<double> sorted, double eps = 1e-9)
+        {
+            var result = new List<double>(sorted.Count);
+            foreach (double v in sorted)
+            {
+                if (result.Count == 0 || Math.Abs(v - result[result.Count - 1]) > eps)
+                    result.Add(v);
+            }
+            return result;
+        }
+
+
+        // Builds an arc segment of `original` between the two angles (radians, CCW).
+        // arcStartPt/arcEndPt are derived from the angles, not passed in, so the
+        // stored points and angles are always consistent.
+        private static circle_store MakeArc(circle_store original, double startAngle, double endAngle)
+        {
+            float cx = original.circleCenterPt.X;
+            float cy = original.circleCenterPt.Y;
+            float r = (float)original.circleRadius;
+
+            return new circle_store
+            {
+                circle_id = 0,                    // reassigned by caller
+                circleCenterPt = original.circleCenterPt,
+                circleRadius = original.circleRadius,
+                type = 1,                    // arc
+                startAngle = (float)startAngle,
+                endAngle = (float)endAngle,
+                arcStartPt = new Vector2(
+                                         cx + r * (float)Math.Cos(startAngle),
+                                         cy + r * (float)Math.Sin(startAngle)),
+                arcEndPt = new Vector2(
+                                         cx + r * (float)Math.Cos(endAngle),
+                                         cy + r * (float)Math.Sin(endAngle))
+            };
+        }
+
+
+
+
+
+
+
+
+
+
+
+
+        
+        /// <summary>
+        /// Returns true iff the circle crosses the ellipse's boundary at least once,
+        /// AND at least one such crossing lies within both angular/parametric spans.
+        /// Pass startAngle = 0, endAngle = 2π for a full circle; similarly
+        /// startParameter = 0, endParameter = 2π for a full ellipse.
+        /// </summary>
+        public static bool DoCircleEllipseIntersect(
+            Vector2 circleCenter, float circleRadius, float circleStartAngle, float circleEndAngle,
+            Vector2 ellipseCenter, float ellipseMajorAxis, float ellipseMinorAxis, float ellipseRotationAngle,
+            float ellipseStartParameter, float ellipseEndParameter)
+        {
+            var thetas = SolveCircleEllipse(
+                circleCenter, circleRadius,
+                ellipseCenter, ellipseMajorAxis, ellipseMinorAxis, ellipseRotationAngle);
+            if (thetas.Count == 0) return false;
+
+            foreach (double theta in thetas)
+            {
+                // Circle-side filter
+                if (!AngleInArc(theta, circleStartAngle, circleEndAngle)) continue;
+
+                // Ellipse-side filter: convert the hit point to eccentric anomaly
+                double px = circleCenter.X + circleRadius * Math.Cos(theta);
+                double py = circleCenter.Y + circleRadius * Math.Sin(theta);
+                var p = new Vector2((float)px, (float)py);
+                double u = EllipsePointAngle(p, ellipseCenter, ellipseMajorAxis, ellipseMinorAxis, ellipseRotationAngle);
+                if (AngleInArc(u, ellipseStartParameter, ellipseEndParameter)) return true;
+            }
+            return false;
+        }
+
+
+
+        public static void GetCircleEllipseIntersectionPoints(
+    Vector2 circleCenter, float circleRadius, float circleStartAngle, float circleEndAngle,
+    Vector2 ellipseCenter, float ellipseMajorAxis, float ellipseMinorAxis, float ellipseRotationAngle,
+    float ellipseStartParameter, float ellipseEndParameter,
+    out List<Vector2> points)
+        {
+            points = new List<Vector2>();
+
+            var thetas = SolveCircleEllipse(
+                circleCenter, circleRadius,
+                ellipseCenter, ellipseMajorAxis, ellipseMinorAxis, ellipseRotationAngle);
+
+            foreach (double theta in thetas)
+            {
+                if (!AngleInArc(theta, circleStartAngle, circleEndAngle)) continue;
+
+                double px = circleCenter.X + circleRadius * Math.Cos(theta);
+                double py = circleCenter.Y + circleRadius * Math.Sin(theta);
+                var p = new Vector2((float)px, (float)py);
+
+                double u = EllipsePointAngle(p, ellipseCenter, ellipseMajorAxis, ellipseMinorAxis, ellipseRotationAngle);
+                if (AngleInArc(u, ellipseStartParameter, ellipseEndParameter))
+                    points.Add(p);
+            }
+        }
+
+
+        /// <summary>
+        /// Splits a circle (type 0, wrap-around) or arc (type 1, bounded) at the given
+        /// angles. Unchanged if fewer than 2 distinct angles (circle) or no interior
+        /// angles (arc). Appends results to `output`.
+        /// </summary>
+        private static void SplitCircleAtAngles(
+            circle_store original, List<double> hitAngles, List<circle_store> output)
+        {
+            if (hitAngles.Count == 0) { output.Add(original); return; }
+
+            if (original.type == 0)
+            {
+                var distinct = DedupSorted(
+                    hitAngles.Select(Normalize).OrderBy(a => a).ToList(), 1e-6);
+                if (distinct.Count < 2) { output.Add(original); return; }
+                for (int i = 0; i < distinct.Count; i++)
+                    output.Add(MakeArc(original,
+                                       distinct[i],
+                                       distinct[(i + 1) % distinct.Count]));
+            }
+            else // type == 1, arc
+            {
+                double startA = Normalize(original.startAngle);
+                double endA = Normalize(original.endAngle);
+                double sweep = CCWSweep(startA, endA);
+
+                var rel = new List<double> { 0.0 };
+                foreach (double a in hitAngles)
+                {
+                    double r = CCWSweep(startA, Normalize(a));
+                    if (r > 1e-9 && r < sweep - 1e-9) rel.Add(r);
+                }
+                rel.Add(sweep);
+                rel.Sort();
+
+                var relDistinct = DedupSorted(rel, 1e-6);
+                if (relDistinct.Count <= 2) { output.Add(original); return; }
+
+                var splitAngles = new List<double>(relDistinct.Count);
+                for (int i = 0; i < relDistinct.Count; i++)
+                {
+                    if (i == 0) splitAngles.Add(startA);
+                    else if (i == relDistinct.Count - 1) splitAngles.Add(endA);
+                    else splitAngles.Add(Normalize(startA + relDistinct[i]));
+                }
+                for (int i = 0; i < splitAngles.Count - 1; i++)
+                    output.Add(MakeArc(original, splitAngles[i], splitAngles[i + 1]));
+            }
+        }
+
+        /// <summary>
+        /// Splits an ellipse (type 0, wrap-around) or elliptical arc (type 1, bounded)
+        /// at the given eccentric anomalies. Same structure as SplitCircleAtAngles.
+        /// </summary>
+        private static void SplitEllipseAtParameters(
+            ellipse_store original, List<double> hitParams, List<ellipse_store> output)
+        {
+            if (hitParams.Count == 0) { output.Add(original); return; }
+
+            if (original.type == 0)
+            {
+                var distinct = DedupSorted(
+                    hitParams.Select(Normalize).OrderBy(a => a).ToList(), 1e-6);
+                if (distinct.Count < 2) { output.Add(original); return; }
+                for (int i = 0; i < distinct.Count; i++)
+                    output.Add(MakeEllipseArc(original,
+                                              distinct[i],
+                                              distinct[(i + 1) % distinct.Count]));
+            }
+            else // type == 1, elliptical arc
+            {
+                double startA = Normalize(original.startParameter);
+                double endA = Normalize(original.endParameter);
+                double sweep = CCWSweep(startA, endA);
+
+                var rel = new List<double> { 0.0 };
+                foreach (double a in hitParams)
+                {
+                    double r = CCWSweep(startA, Normalize(a));
+                    if (r > 1e-9 && r < sweep - 1e-9) rel.Add(r);
+                }
+                rel.Add(sweep);
+                rel.Sort();
+
+                var relDistinct = DedupSorted(rel, 1e-6);
+                if (relDistinct.Count <= 2) { output.Add(original); return; }
+
+                var splitParams = new List<double>(relDistinct.Count);
+                for (int i = 0; i < relDistinct.Count; i++)
+                {
+                    if (i == 0) splitParams.Add(startA);
+                    else if (i == relDistinct.Count - 1) splitParams.Add(endA);
+                    else splitParams.Add(Normalize(startA + relDistinct[i]));
+                }
+                for (int i = 0; i < splitParams.Count - 1; i++)
+                    output.Add(MakeEllipseArc(original, splitParams[i], splitParams[i + 1]));
+            }
+        }
+
+        private static ellipse_store MakeEllipseArc(
+            ellipse_store original, double startParam, double endParam)
+        {
+            return new ellipse_store
+            {
+                ellipse_id = 0,
+                ellipseCenterPt = original.ellipseCenterPt,
+                ellipseMajorAxis = original.ellipseMajorAxis,
+                ellipseMinorAxis = original.ellipseMinorAxis,
+                ellipseRotationAngle = original.ellipseRotationAngle,
+                type = 1,
+                startParameter = (float)startParam,
+                endParameter = (float)endParam
+            };
+        }
+
+
+
+//____________________________________________________________________________________________________________________
+//____________________________________________________________________________________________________________________
+//____________________________________________________________________________________________________________________
+//____________________________________________________________________________________________________________________
+// Ellipse - Ellipse
+
+
+
+
+
+
+
+
+
+            Dictionary<int, List<int>> ellipse_intersections = new Dictionary<int, List<int>>();
+            // Create a list of ellipses to process
+            foreach (var ellipse in ellipse_data.ellipseMap.Values)
+            {
+                ellipse_intersections[ellipse.ellipse_id] = new List<int>();
+            }
+
+
+            for (int i = 0; i < ellipse_data.ellipseMap.Count; i++)
+            {
+                ellipse_store e1 = ellipse_data.ellipseMap.ElementAt(i).Value;
+                for (int j = i + 1; j < ellipse_data.ellipseMap.Count; j++)
+                {
+                    ellipse_store e2 = ellipse_data.ellipseMap.ElementAt(j).Value;
+
+                    if (DoEllipsesIntersect(
+                            e1.ellipseCenterPt,
+                            (float)e1.ellipseMajorAxis, (float)e1.ellipseMinorAxis,
+                            (float)e1.ellipseRotationAngle,
+                            (float)e1.startParameter, (float)e1.endParameter,
+                            e2.ellipseCenterPt,
+                            (float)e2.ellipseMajorAxis, (float)e2.ellipseMinorAxis,
+                            (float)e2.ellipseRotationAngle,
+                            (float)e2.startParameter, (float)e2.endParameter))
+                    {
+                        ellipse_intersections[e1.ellipse_id].Add(e2.ellipse_id);
+                        ellipse_intersections[e2.ellipse_id].Add(e1.ellipse_id);
+                    }
+                }
+            }
+
+            // --- Split phase ---
+            var new_ellipses = new List<ellipse_store>();
+
+            foreach (var kvp in ellipse_intersections)
+            {
+                ellipse_store original = ellipse_data.ellipseMap[kvp.Key];
+
+                // Eccentric anomalies (on `original`) of every hit with every partner.
+                var hitParams = new List<double>();
+
+                foreach (int otherId in kvp.Value)
+                {
+                    ellipse_store other = ellipse_data.ellipseMap[otherId];
+
+                    GetEllipseEllipseIntersectionPoints(
+                        original.ellipseCenterPt,
+                        (float)original.ellipseMajorAxis, (float)original.ellipseMinorAxis,
+                        (float)original.ellipseRotationAngle,
+                        (float)original.startParameter, (float)original.endParameter,
+                        other.ellipseCenterPt,
+                        (float)other.ellipseMajorAxis, (float)other.ellipseMinorAxis,
+                        (float)other.ellipseRotationAngle,
+                        (float)other.startParameter, (float)other.endParameter,
+                        out var pts);
+
+                    foreach (var p in pts)
+                    {
+                        // Convert each hit point to eccentric anomaly on `original`.
+                        hitParams.Add(EllipsePointAngle(
+                            p,
+                            original.ellipseCenterPt,
+                            original.ellipseMajorAxis,
+                            original.ellipseMinorAxis,
+                            original.ellipseRotationAngle));
+                    }
+                }
+
+                SplitEllipseAtParameters(original, hitParams, new_ellipses);
+            }
+
+
+            // Clear the original ellipses and add the new split ellipses
+            ellipse_data.clear_ellipses();
+
+            int EllipseId = 0;
+
+            foreach (var newEllipse in new_ellipses)
+            {
+                ellipse_data.add_ellipse(EllipseId, newEllipse.ellipseCenterPt, newEllipse.ellipseMajorAxis, newEllipse.ellipseMinorAxis,
+                    newEllipse.ellipseRotationAngle, newEllipse.type, newEllipse.startParameter, newEllipse.endParameter);
+
+                EllipseId++;
+            }
+
+
+
+
+
+            
+        /// <summary>
+        /// Returns true iff ellipses (c1,a1,b1,rot1) and (c2,a2,b2,rot2) cross,
+        /// AND at least one crossing lies in both parametric spans.
+        /// </summary>
+        public static bool DoEllipsesIntersect(
+            Vector2 center1, float a1, float b1, float rotation1,
+            float startParam1, float endParam1,
+            Vector2 center2, float a2, float b2, float rotation2,
+            float startParam2, float endParam2)
+        {
+            var us = SolveEllipseEllipse(
+                center1, a1, b1, rotation1,
+                center2, a2, b2, rotation2);
+            if (us.Count == 0) return false;
+
+            // Ellipse 1 frame (for evaluating points and converting to ellipse-2 param)
+            double cos1 = Math.Cos(rotation1), sin1 = Math.Sin(rotation1);
+            double u1x = cos1, u1y = sin1, v1x = -sin1, v1y = cos1;
+
+            foreach (double u in us)
+            {
+                if (!AngleInArc(u, startParam1, endParam1)) continue;
+
+                double px = center1.X + a1 * Math.Cos(u) * u1x + b1 * Math.Sin(u) * v1x;
+                double py = center1.Y + a1 * Math.Cos(u) * u1y + b1 * Math.Sin(u) * v1y;
+                var p = new Vector2((float)px, (float)py);
+
+                double v = EllipsePointAngle(p, center2, a2, b2, rotation2);
+                if (AngleInArc(v, startParam2, endParam2)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Two-point getter. DROPS the 3rd and 4th intersections if they exist.
+        /// Use GetEllipseEllipseIntersectionPoints (List) for the split pass.
+        /// </summary>
+        public static void GetEllipticalArcArcIntersectionPoints(
+            Vector2 center1, float a1, float b1, float rotation1,
+            float startParam1, float endParam1,
+            Vector2 center2, float a2, float b2, float rotation2,
+            float startParam2, float endParam2,
+            out Vector2 p0, out Vector2 p1, out bool hasSecond)
+        {
+            p0 = p1 = default;
+            hasSecond = false;
+
+            GetEllipseEllipseIntersectionPoints(
+                center1, a1, b1, rotation1, startParam1, endParam1,
+                center2, a2, b2, rotation2, startParam2, endParam2,
+                out var pts);
+
+            if (pts.Count >= 1) p0 = pts[0];
+            if (pts.Count >= 2) { p1 = pts[1]; hasSecond = true; }
+        }
+
+
+
+
+        
+        /// <summary>
+        /// Full getter: returns all intersections within both parametric spans.
+        /// </summary>
+        public static void GetEllipseEllipseIntersectionPoints(
+            Vector2 center1, float a1, float b1, float rotation1,
+            float startParam1, float endParam1,
+            Vector2 center2, float a2, float b2, float rotation2,
+            float startParam2, float endParam2,
+            out List<Vector2> points)
+        {
+            points = new List<Vector2>();
+
+            var us = SolveEllipseEllipse(
+                center1, a1, b1, rotation1,
+                center2, a2, b2, rotation2);
+            if (us.Count == 0) return;
+
+            double cos1 = Math.Cos(rotation1), sin1 = Math.Sin(rotation1);
+            double u1x = cos1, u1y = sin1, v1x = -sin1, v1y = cos1;
+
+            foreach (double u in us)
+            {
+                if (!AngleInArc(u, startParam1, endParam1)) continue;
+
+                double px = center1.X + a1 * Math.Cos(u) * u1x + b1 * Math.Sin(u) * v1x;
+                double py = center1.Y + a1 * Math.Cos(u) * u1y + b1 * Math.Sin(u) * v1y;
+                var p = new Vector2((float)px, (float)py);
+
+                double v = EllipsePointAngle(p, center2, a2, b2, rotation2);
+                if (AngleInArc(v, startParam2, endParam2))
+                    points.Add(p);
+            }
+        }
+
+
+
+
+
+
+
+
+
+
+
+
+

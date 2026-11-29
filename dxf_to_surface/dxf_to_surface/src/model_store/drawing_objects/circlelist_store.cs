@@ -21,6 +21,9 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         public int circle_id;
         public Vector2 circleCenterPt;
         public double circleRadius;
+
+        // Note : startAngle and endAngle are in radians, measured counter-clockwise from the positive X-axis.
+        // For a full circle, startAngle = 0 and endAngle = 2π.
         public double startAngle;// radians, CCW from +X, [0, 2π)
         public double endAngle; // radians, CCW from +X, [0, 2π)
         public int type; // 0 for circle, 1 for arc
@@ -118,7 +121,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             if (type == 0) // Circle
             {
                 startAngle = 0.0;
-                endAngle = 360.0;
+                endAngle = 2.0 * Math.PI;
 
                 startPt = new Vector2(centerPt.X + (float)radius, centerPt.Y);
                 endPt = new Vector2(centerPt.X + (float)radius, centerPt.Y); // same as start point for a full circle
@@ -126,10 +129,10 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             else if (type == 1) // Arc
             {
                 // Calculate the start and end points of the arc based on the center point, radius, and angles
-                startPt = new Vector2(centerPt.X + (float)(radius * Math.Cos(startAngle * Math.PI / 180.0)),
-                                              centerPt.Y + (float)(radius * Math.Sin(startAngle * Math.PI / 180.0)));
-                endPt = new Vector2(centerPt.X + (float)(radius * Math.Cos(endAngle * Math.PI / 180.0)),
-                                            centerPt.Y + (float)(radius * Math.Sin(endAngle * Math.PI / 180.0)));
+                startPt = new Vector2(centerPt.X + (float)(radius * Math.Cos(startAngle)),
+                                              centerPt.Y + (float)(radius * Math.Sin(startAngle)));
+                endPt = new Vector2(centerPt.X + (float)(radius * Math.Cos(endAngle)),
+                                            centerPt.Y + (float)(radius * Math.Sin(endAngle)));
             }
 
 
@@ -146,6 +149,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             };
 
             circleMap.Add(circleID, circle);
+            circleCount++;
         }
 
 
@@ -154,6 +158,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             if (circleMap.ContainsKey(circleID))
             {
                 circleMap.Remove(circleID);
+                circleCount--;
             }
 
 
@@ -288,8 +293,8 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             else if (circle.type == 1) // Arc
             {
 
-                double startAngleRad = circle.startAngle * Math.PI / 180.0;
-                double endAngleRad = circle.endAngle * Math.PI / 180.0;
+                double startAngleRad = circle.startAngle;
+                double endAngleRad = circle.endAngle;
 
                 // DXF arcs sweep counter-clockwise from start to end
                 double sweep = endAngleRad - startAngleRad;
@@ -345,8 +350,8 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             }
             else if (circle.type == 1) // Arc
             {
-                double startAngleRad = circle.startAngle * Math.PI / 180.0;
-                double endAngleRad = circle.endAngle * Math.PI / 180.0;
+                double startAngleRad = circle.startAngle;
+                double endAngleRad = circle.endAngle;
 
                 // DXF arcs sweep counter-clockwise from start to end
                 double sweep = endAngleRad - startAngleRad;
