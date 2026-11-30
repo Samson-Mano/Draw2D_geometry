@@ -43,10 +43,11 @@ namespace dxf_to_surface.src.model_store
         public drawing_events graphic_events_control { get; private set; }
 
         // Update of mesh properties
-        public bool isConstraintUpdateInProgress = false;
-        public bool isLoadUpdateInProgress = false;
-        public bool isMaterialUpdateInProgress = false;
-        public bool isAnnotateResultInProgress = false;
+        public bool isEdgeConstraintUpdateInProgress = false;
+        public bool isSurfaceConstraintUpdateInProgress = false;
+        
+        //public bool isMaterialUpdateInProgress = false;
+        //public bool isAnnotateResultInProgress = false;
 
         public bool IsModelSet = false;
 
@@ -163,52 +164,19 @@ namespace dxf_to_surface.src.model_store
 
             drawing_data.paint_drawing_data();
 
-            //bool hasResults = IsResultSet && gvariables_static.is_paint_result();
-            //bool showTransparentMesh = gvariables_static.is_show_transparent_model_mesh;
-
-            //// 1. Paint the model mesh FIRST (as background/underlay)
-            //// Always paint model if we want transparent mesh OR if no results are shown
-            //if (!hasResults || showTransparentMesh)
-            //{
-            //    fe_data.paint_model();
-
-            //    if (isMaterialUpdateInProgress == true || isLoadUpdateInProgress == true || isConstraintUpdateInProgress == true)
-            //    {
-            //        if (gvariables_static.is_RectangleSelection == true)
-            //        {
-            //            // Paint the selection rectangle
-            //            selection_rectangle.draw_selection_rectangle();
-            //        }
-            //        else
-            //        {
-            //            // Paint the selection circle
-            //            selection_circle.draw_selection_circle();
-            //        }
-            //    }
-            //}
-
-            //// 2. Paint results ON TOP of the mesh
-            //if (hasResults)
-            //{
-            //    rslt_data.paint_results();
-
-            //    contour_bar_data.draw_contour_bar();
-
-            //    if (isAnnotateResultInProgress == true)
-            //    {
-            //        if (gvariables_static.is_RectangleSelection == true)
-            //        {
-            //            // Paint the selection rectangle
-            //            selection_rectangle.draw_selection_rectangle();
-            //        }
-            //        else
-            //        {
-            //            // Paint the selection circle
-            //            selection_circle.draw_selection_circle();
-            //        }
-            //    }
-
-            //}
+            if (isEdgeConstraintUpdateInProgress == true || isSurfaceConstraintUpdateInProgress == true)
+            {
+                if (gvariables_static.is_RectangleSelection == true)
+                {
+                    // Paint the selection rectangle
+                    selection_rectangle.draw_selection_rectangle();
+                }
+                else
+                {
+                    // Paint the selection circle
+                    selection_circle.draw_selection_circle();
+                }
+            }
 
         }
 
@@ -234,6 +202,19 @@ namespace dxf_to_surface.src.model_store
             if (!IsModelSet) return;
 
             // Perform the select option
+            if(isEdgeConstraintUpdateInProgress == true)
+            {
+                // Select the edges for edge constraint update
+                drawing_data.select_edges(o_pt, c_pt, isRightButton, graphic_events_control);
+            }
+
+            if (isSurfaceConstraintUpdateInProgress == true)
+            {
+                // Select the surfaces for surface constraint update
+                drawing_data.select_surfaces(o_pt, c_pt, isRightButton, graphic_events_control);
+            }
+
+
             //if (isMaterialUpdateInProgress == true)
             //{
             //    fe_data.select_mesh(o_pt, c_pt, isRightButton, graphic_events_control);

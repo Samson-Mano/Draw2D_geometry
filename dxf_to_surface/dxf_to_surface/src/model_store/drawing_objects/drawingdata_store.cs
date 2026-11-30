@@ -17,6 +17,10 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         public ellipselist_store ellipse_data; // { get; }
         public splinelist_store spline_data; // { get; }
 
+        // public HashSet<int> selected_edge_ids { get; } = new HashSet<int>();
+
+        public HashSet<int> selected_surface_ids { get; } = new HashSet<int>();
+
 
         public drawingdata_store()
         {
@@ -68,6 +72,157 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
 
 
+        }
+
+
+
+        public void select_edges(Vector2 corner_pt1, Vector2 corner_pt2, bool isRightButton, drawing_events graphic_events_control)
+        {
+            // Select the edges for load or constraint update
+            List<int> selected_edge_ids = new List<int>();
+
+            // Pre-compute MVP matrix
+            Matrix4 mvp = graphic_events_control.projectionMatrix *
+                          graphic_events_control.viewMatrix *
+                          graphic_events_control.modelMatrix;
+
+
+            Matrix4 invMVP = Matrix4.Invert(mvp);
+
+            // Transform rectangle corners from screen space to model space
+            Vector2 modelCorner1 = TransformToModelSpace(corner_pt1, invMVP);
+            Vector2 modelCorner2 = TransformToModelSpace(corner_pt2, invMVP);
+
+
+            this.line_data.add_selected_lines(modelCorner1, modelCorner2, isRightButton);
+            this.circle_data.add_selected_circles(modelCorner1, modelCorner2, isRightButton);
+            this.ellipse_data.add_selected_ellipses(modelCorner1, modelCorner2, isRightButton);
+            this.spline_data.add_selected_splines(modelCorner1, modelCorner2, isRightButton);
+
+        }
+
+
+        public void clear_selected_edges()
+        {
+            this.line_data.clear_selected_lines();
+            this.circle_data.clear_selected_circles();
+            this.ellipse_data.clear_selected_ellipses();
+            this.spline_data.clear_selected_splines();
+
+        }
+
+
+
+        public void select_surfaces(Vector2 corner_pt1, Vector2 corner_pt2, bool isRightButton, drawing_events graphic_events_control)
+        {
+            // Select the surface for material properties update
+            List<int> selected_surface_ids = new List<int>();
+
+            // Pre-compute MVP matrix
+            Matrix4 mvp = graphic_events_control.projectionMatrix *
+                          graphic_events_control.viewMatrix *
+                          graphic_events_control.modelMatrix;
+
+
+            Matrix4 invMVP = Matrix4.Invert(mvp);
+
+            // Transform rectangle corners from screen space to model space
+            Vector2 modelCorner1 = TransformToModelSpace(corner_pt1, invMVP);
+            Vector2 modelCorner2 = TransformToModelSpace(corner_pt2, invMVP);
+
+
+            //// Select tri element for mesh
+            //foreach (elementtri_store tri in fe_tris.elementtriMap.Values)
+            //{
+            //    Vector2 node_pt1 = new Vector2((float)fe_nodes.nodeMap[tri.nodeid1].node_pt_x_coord,
+            //        (float)fe_nodes.nodeMap[tri.nodeid1].node_pt_y_coord);
+            //    Vector2 node_pt2 = new Vector2((float)fe_nodes.nodeMap[tri.nodeid2].node_pt_x_coord,
+            //        (float)fe_nodes.nodeMap[tri.nodeid2].node_pt_y_coord);
+            //    Vector2 node_pt3 = new Vector2((float)fe_nodes.nodeMap[tri.nodeid3].node_pt_x_coord,
+            //        (float)fe_nodes.nodeMap[tri.nodeid3].node_pt_y_coord);
+
+
+            //    if (gvariables_static.isEdgeSelected(modelCorner1, modelCorner2, node_pt1, node_pt2) == true ||
+            //        gvariables_static.isEdgeSelected(modelCorner1, modelCorner2, node_pt2, node_pt3) == true ||
+            //        gvariables_static.isEdgeSelected(modelCorner1, modelCorner2, node_pt3, node_pt1) == true)
+            //    {
+            //        selected_tri_ids.Add(tri.tri_id);
+            //    }
+
+            //}
+
+
+
+            if (selected_surface_ids.Count > 0)
+            {
+                add_selected_surface(selected_surface_ids, isRightButton);
+            }
+
+        }
+
+
+        private void add_selected_surface(List<int> selected_surface_ids, bool IsRemove)
+        {
+            bool is_selection_changed = false;
+
+            if (IsRemove == false)
+            {
+                // Add to the selected tri or selected quad list
+                // Add all tri and all quad at once
+                int initialCount = this.selected_surface_ids.Count;
+                this.selected_surface_ids.UnionWith(selected_surface_ids);
+
+                is_selection_changed = this.selected_surface_ids.Count != initialCount;
+
+            }
+            else
+            {
+                // Remove from the selected node list
+                // Remove all tri and all quad at once
+                int initialCount = this.selected_surface_ids.Count;
+                this.selected_surface_ids.ExceptWith(selected_surface_ids);
+
+                is_selection_changed = this.selected_surface_ids.Count != initialCount;
+
+            }
+
+
+            if (is_selection_changed == true)
+            {
+                // // Add the selected surfaces
+                // meshdrawingdata.add_selected_surface(this.selected_surface_ids.ToList());
+            }
+            //
+        }
+
+
+        public void clear_selected_surfaces()
+        {
+            this.selected_surface_ids.Clear();
+
+            // meshdrawingdata.clear_selected_surfaces();
+
+        }
+
+
+
+        // Helper method to transform screen point to model space
+        private Vector2 TransformToModelSpace(Vector2 screenPoint, Matrix4 invMVP)
+        {
+            // Convert to homogeneous coordinates
+            Vector4 clipPoint = new Vector4(screenPoint.X, screenPoint.Y, 0.0f, 1.0f);
+
+            // Transform to model space
+            Vector4 modelPoint = invMVP * clipPoint;
+
+            // Perspective division (if using perspective projection)
+            if (Math.Abs(modelPoint.W) > float.Epsilon)
+            {
+                modelPoint.X /= modelPoint.W;
+                modelPoint.Y /= modelPoint.W;
+            }
+
+            return new Vector2(modelPoint.X, modelPoint.Y);
         }
 
 

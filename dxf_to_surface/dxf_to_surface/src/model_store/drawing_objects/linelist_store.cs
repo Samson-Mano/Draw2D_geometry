@@ -12,6 +12,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using static System.Windows.Forms.LinkLabel;
 
 
 namespace dxf_to_surface.src.model_store.drawing_objects
@@ -57,8 +58,17 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         private VertexBuffer _lineVBO;
         private IndexBuffer _lineIBO;
 
+        private IndexBuffer _selectedlineIBO;
+
         private Shader _lineShader;
 
+
+        private Vector4 lineVertexColor = new Vector4(1.0f, 1.0f, 1.0f, 1.0f);
+
+        private Vector4 selectedLineVertexColor = new Vector4(1.0f, 0.0f, 0.0f, 1.0f);
+
+
+        public HashSet<int> selected_line_ids { get; } = new HashSet<int>();
 
         public linelist_store()
         {
@@ -120,6 +130,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             _lineVAO = new VertexArray();
             _lineVBO = new VertexBuffer(10);
             _lineIBO = new IndexBuffer(10);
+            _selectedlineIBO = new IndexBuffer(10);
 
             var lineLayout = new VertexBufferLayout();
             lineLayout.AddFloat(2);  // Line vertex position (x, y)
@@ -191,19 +202,24 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             _lineShader.SetMatrix4("uMVP", uMVP);
 
             Vector3 lineColor = gvariables_static.ColorUtils.get_LineColor();
-            Vector4 lineVertexColor = new Vector4(lineColor.X, lineColor.Y, lineColor.Z, gvariables_static.geom_transparency);
+            this.lineVertexColor = new Vector4(lineColor.X, lineColor.Y, lineColor.Z, gvariables_static.geom_transparency);
 
-            _lineShader.SetVector4("lineVertexColor", lineVertexColor);
+            Vector3 selectedlineColor = gvariables_static.ColorUtils.get_SelectionPtColor();
+            this.selectedLineVertexColor = new Vector4(selectedlineColor.X, selectedlineColor.Y, selectedlineColor.Z, 
+                gvariables_static.geom_transparency);
 
         }
 
 
         public void paint_lines()
         {
+
             // Bind the shader
             _lineShader.Bind();
             _lineVAO.Bind();
             _lineIBO.Bind();
+
+            _lineShader.SetVector4("lineVertexColor", lineVertexColor);
 
             GL.LineWidth(gvariables_static.LineWidth); // Set the line width
 
@@ -214,6 +230,33 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             _lineVAO.UnBind();
             _lineIBO.UnBind();
 
+            // Paint the selected lines last so that they are on top of the other lines
+            paint_selected_lines();
+
+
+        }
+
+
+        private void paint_selected_lines()
+        {
+            if(selected_line_ids.Count == 0)
+                return;
+
+            // Paint the selected lines first
+            _lineShader.Bind();
+            _lineVAO.Bind();
+            _selectedlineIBO.Bind();
+
+            _lineShader.SetVector4("lineVertexColor", selectedLineVertexColor);
+
+            GL.LineWidth(gvariables_static.LineWidth + 2.0f); // Set the line width
+            
+            // Draw the selected lines
+            GL.DrawElements(PrimitiveType.Lines, _selectedlineIBO.BufferCount, DrawElementsType.UnsignedInt, 0);
+
+            _lineShader.UnBind();
+            _lineVAO.UnBind();
+            _selectedlineIBO.UnBind();
         }
 
 
@@ -254,7 +297,98 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         }
 
 
+        // Object selection 
+        #region "Object Selection"
 
+        public void add_selected_lines(Vector2 corner_pt1, Vector2 corner_pt2, bool IsRemove)
+        {
+            bool is_selection_changed = false;
+            List<int> t_selected_line_ids = new List<int>();
+
+            foreach (var line in lineMap.Values)
+            {
+                bool isLineSelected = false;
+
+                if (gvariables_static.is_RectangleSelection)
+                {
+                    // Check if the line is within the selection rectangle
+                    isLineSelected = gvariables_static.isEdgeIntersectRectangle(corner_pt1, corner_pt2, line.lineStartPt, line.lineEndPt);
+                }
+                else
+                {
+                    // Check if the line is within the selection circle
+                    isLineSelected = gvariables_static.isEdgeIntersectCircle(corner_pt1, corner_pt2, line.lineStartPt, line.lineEndPt);
+                }
+
+
+                // Check if the line is within the selection rectangle
+                if (isLineSelected)
+                {
+                   t_selected_line_ids.Add(line.line_id);
+                }
+            }
+
+
+            if (IsRemove == false)
+            {
+                // Add to the selected line list
+                int initialCount = selected_line_ids.Count;
+                this.selected_line_ids.UnionWith(t_selected_line_ids);
+                is_selection_changed = this.selected_line_ids.Count != initialCount;
+            }
+            else
+            {
+                // Remove from the selected line list
+                int initialCount = selected_line_ids.Count;
+                this.selected_line_ids.ExceptWith(t_selected_line_ids);
+                is_selection_changed = this.selected_line_ids.Count != initialCount;
+            }
+            
+
+            if(is_selection_changed)
+            {
+                // Update the selected line index buffer
+                List<int> selected_line_indices = new List<int>();
+
+                int t_id = 0;
+                foreach (var line in lineMap)
+                {
+                    bool isSelected = selected_line_ids.Contains(line.Key);
+                    get_selectedline_index_buffer(line.Value, isSelected, ref selected_line_indices, ref t_id);
+                }
+
+                // Update the selected line index buffer
+                _selectedlineIBO.ClearIndexBuffer();
+                _selectedlineIBO.AppendIndexBuffer(selected_line_indices.ToArray());
+            }
+
+        }
+
+
+        private void get_selectedline_index_buffer(line_store line, bool isSelected, ref List<int> selected_line_indices, ref int t_id)
+        {
+            if (isSelected == true)
+            {
+                selected_line_indices.Add((t_id * 2) + 0);     // Start point index
+                selected_line_indices.Add((t_id * 2) + 1); // End point index
+            }
+
+            t_id++;
+
+        }
+
+
+
+        public void clear_selected_lines()
+        {
+            selected_line_ids.Clear();
+
+            // Clear the selected line index buffer
+            _selectedlineIBO.ClearIndexBuffer();
+        }
+
+
+        #endregion
 
     }
 }

@@ -17,3 +17,5 @@ C:\Users\samin\OneDrive\Documents\Programming\Other programs\002_Main_program\Dr
 C:\Users\samin\OneDrive\Documents\Programming\Other programs\002_Main_program\Draw2D_geometry\dxf_to_surface\dxf_to_surface\obj\Debug\dxf_to_s.A61ADCE0.Up2Date
 C:\Users\samin\OneDrive\Documents\Programming\Other programs\002_Main_program\Draw2D_geometry\dxf_to_surface\dxf_to_surface\bin\Debug\MathNet.Numerics.dll
 C:\Users\samin\OneDrive\Documents\Programming\Other programs\002_Main_program\Draw2D_geometry\dxf_to_surface\dxf_to_surface\bin\Debug\MathNet.Numerics.xml
+C:\Users\samin\OneDrive\Documents\Programming\Other programs\002_Main_program\Draw2D_geometry\dxf_to_surface\dxf_to_surface\obj\Debug\dxf_to_surface.other_windows.edgeconstraint_frm.resources
+C:\Users\samin\OneDrive\Documents\Programming\Other programs\002_Main_program\Draw2D_geometry\dxf_to_surface\dxf_to_surface\obj\Debug\dxf_to_surface.other_windows.surfaceconstraint_frm.resources

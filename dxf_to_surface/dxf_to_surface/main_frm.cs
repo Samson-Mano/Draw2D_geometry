@@ -14,6 +14,7 @@ using System.Windows.Forms;
 using OpenTK;
 using OpenTK.Graphics;
 using OpenTK.Graphics.OpenGL4;
+using dxf_to_surface.other_windows;
 
 
 namespace dxf_to_surface
@@ -30,7 +31,9 @@ namespace dxf_to_surface
         // Drawing area Axis data store
         public axisdata_store axisdata;
 
-
+        // Forms
+        private edgeconstraint_frm edgeconstraint_Form;
+        private surfaceconstraint_frm surfaceconstraint_Form;
 
 
         public main_frm()
@@ -196,6 +199,16 @@ namespace dxf_to_surface
 
             glControl_main_panel.Invalidate();
 
+
+            // Update the Edge Constraint Form data
+            if (modeldata.isEdgeConstraintUpdateInProgress == true)
+            {
+                edgeconstraint_Form.update_dataGridView();
+                edgeconstraint_Form.update_selected_edge_list();
+            }
+
+
+
             //// Update the Material Property Form data
             //if (modeldata.isMaterialUpdateInProgress == true)
             //{
@@ -343,6 +356,57 @@ namespace dxf_to_surface
 
         }
 
+        private void edgeConstraintToolStripMenuItem_Click(object sender, EventArgs e)
+        {
+            if (modeldata.IsModelSet == false)
+                return;
+
+
+            // Check if edgeconstraint_Form is null or disposed
+            if (edgeconstraint_Form == null || edgeconstraint_Form.IsDisposed)
+            {
+                edgeconstraint_Form = new edgeconstraint_frm(ref modeldata);
+
+                // Make it behave like a tool window
+                edgeconstraint_Form.FormBorderStyle = FormBorderStyle.SizableToolWindow;
+                edgeconstraint_Form.ShowInTaskbar = false;
+                edgeconstraint_Form.TopLevel = true;
+                edgeconstraint_Form.Owner = this;
+
+
+                // Set the start position to manual so we can control placement
+                edgeconstraint_Form.StartPosition = FormStartPosition.Manual;
+
+                // Center the form on the parent
+                CenterFormOnParent(edgeconstraint_Form);
+            }
+
+            // Turn on Flag Edge Constraint update form is open
+            modeldata.isEdgeConstraintUpdateInProgress = true;
+            modeldata.drawing_data.clear_selected_edges();
+
+            // Show the form
+            if (!edgeconstraint_Form.Visible)
+            {
+                edgeconstraint_Form.update_dataGridView();
+                edgeconstraint_Form.update_selected_edge_list();
+                edgeconstraint_Form.Show(this);
+            }
+
+            edgeconstraint_Form.BringToFront();
+
+            glControl_main_panel.Invalidate();
+
+
+        }
+
+
+        private void surfaceConstraintToolStripMenuItem_Click(object sender, EventArgs e)
+        {
+
+        }
+
+
 
         private void CenterFormOnParent(Form childForm)
         {
@@ -375,6 +439,20 @@ namespace dxf_to_surface
         }
 
 
+
+
+        #endregion
+
+
+
+        #region "Call from Child Forms"
+
+        public void CallFrom_edgeconstraint_frm()
+        {
+            modeldata.update_openTK_uniforms();
+
+            glControl_main_panel.Invalidate();
+        }
 
         #endregion
 

@@ -322,7 +322,17 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         private VertexBuffer _splineVBO;
         private IndexBuffer _splineIBO;
 
+        private IndexBuffer _selectedsplineIBO; // Index buffer for selected splines
         private Shader _splineShader;
+
+
+
+        private Vector4 splineVertexColor = new Vector4(1.0f, 1.0f, 1.0f, 1.0f);
+
+        private Vector4 selectedsplineVertexColor = new Vector4(1.0f, 0.0f, 0.0f, 1.0f);
+
+
+        public HashSet<int> selected_spline_ids { get; } = new HashSet<int>();
 
 
         public splinelist_store()
@@ -384,6 +394,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             _splineVAO = new VertexArray();
             _splineVBO = new VertexBuffer(10);
             _splineIBO = new IndexBuffer(10);
+            _selectedsplineIBO = new IndexBuffer(10); // Initialize the selected spline index buffer
 
             var splineLayout = new VertexBufferLayout();
             splineLayout.AddFloat(2);  // Spline vertex position (x, y)
@@ -452,9 +463,13 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             _splineShader.SetMatrix4("uMVP", uMVP);
 
             Vector3 splineColor = gvariables_static.ColorUtils.get_SplineColor();
-            Vector4 splineVertexColor = new Vector4(splineColor.X, splineColor.Y, splineColor.Z, gvariables_static.geom_transparency);
+            this.splineVertexColor = new Vector4(splineColor.X, splineColor.Y, splineColor.Z, gvariables_static.geom_transparency);
 
-            _splineShader.SetVector4("lineVertexColor", splineVertexColor);
+
+            Vector3 selectedsplineColor = gvariables_static.ColorUtils.get_SelectionPtColor();
+            this.selectedsplineVertexColor = new Vector4(selectedsplineColor.X, selectedsplineColor.Y, selectedsplineColor.Z,
+                gvariables_static.geom_transparency);
+
 
         }
 
@@ -465,6 +480,10 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             _splineVAO.Bind();
             _splineIBO.Bind();
 
+
+            _splineShader.SetVector4("lineVertexColor", splineVertexColor);
+
+
             GL.LineWidth(gvariables_static.LineWidth); // Set the line width
 
             // Draw the lines
@@ -474,7 +493,35 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             _splineVAO.UnBind();
             _splineIBO.UnBind();
 
+            // Paint the selected splines last so that they are on top of the other splines
+            paint_selected_splines();
+
         }
+
+
+
+        private void paint_selected_splines()
+        {
+            if (selected_spline_ids.Count == 0)
+                return;
+
+            // Paint the selected splines first
+            _splineShader.Bind();
+            _splineVAO.Bind();
+            _selectedsplineIBO.Bind();
+
+            _splineShader.SetVector4("lineVertexColor", selectedsplineVertexColor);
+
+            GL.LineWidth(gvariables_static.LineWidth + 2.0f); // Set the line width
+
+            // Draw the selected splines
+            GL.DrawElements(PrimitiveType.Lines, _selectedsplineIBO.BufferCount, DrawElementsType.UnsignedInt, 0);
+
+            _splineShader.UnBind();
+            _splineVAO.UnBind();
+            _selectedsplineIBO.UnBind();
+        }
+
 
 
         //// Evaluate a NURBS curve at parameter u using De Boor's algorithm.
@@ -635,6 +682,118 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             }
 
         }
+
+
+        // Object selection 
+        #region "Object Selection"
+
+
+        public void add_selected_splines(Vector2 corner_pt1, Vector2 corner_pt2, bool IsRemove)
+        {
+            bool is_selection_changed = false;
+            List<int> t_selected_spline_ids = new List<int>();
+
+            foreach (var spline in splineMap.Values)
+            {
+                List<float> spline_vertices = new List<float>();
+                get_spline_vertex_buffer(spline, ref spline_vertices);
+
+
+                // Convert float vertices to Vector2 points
+                Vector2 StartPt = new Vector2(spline_vertices[0], spline_vertices[1]);
+
+                bool isSplineSelected = false;
+                for (int i = 2; i < spline_vertices.Count; i += 2)
+                {
+                    Vector2 EndPt = new Vector2(spline_vertices[i], spline_vertices[i + 1]);
+
+                    if (gvariables_static.is_RectangleSelection)
+                    {
+                        // Check if the spline is within the selection rectangle
+                        isSplineSelected = gvariables_static.isEdgeIntersectRectangle(corner_pt1, corner_pt2, StartPt, EndPt);
+                    }
+                    else
+                    {
+                        // Check if the spline is within the selection circle
+                        isSplineSelected = gvariables_static.isEdgeIntersectCircle(corner_pt1, corner_pt2, StartPt, EndPt);
+                    }
+
+                    // Check if the spline is within the selection rectangle
+                    if (isSplineSelected)
+                    {
+                        t_selected_spline_ids.Add(spline.spline_id);
+                        break; // No need to check further segments if one is already selected
+                    }
+
+                    StartPt = EndPt;
+                }
+
+            }
+
+
+            if (IsRemove == false)
+            {
+                // Add to the selected spline list
+                int initialCount = selected_spline_ids.Count;
+                this.selected_spline_ids.UnionWith(t_selected_spline_ids);
+                is_selection_changed = this.selected_spline_ids.Count != initialCount;
+            }
+            else
+            {
+                // Remove from the selected spline list
+                int initialCount = selected_spline_ids.Count;
+                this.selected_spline_ids.ExceptWith(t_selected_spline_ids);
+                is_selection_changed = this.selected_spline_ids.Count != initialCount;
+            }
+
+
+            if (is_selection_changed)
+            {
+                // Update the selected spline index buffer
+                List<int> selected_spline_indices = new List<int>();
+
+                int t_id = 0;
+                foreach (var spline in splineMap)
+                {
+                    bool isSelected = selected_spline_ids.Contains(spline.Key);
+                    get_selectedspline_index_buffer(spline.Value, isSelected, ref selected_spline_indices, ref t_id);
+                }
+
+                // Update the selected spline index buffer
+                _selectedsplineIBO.ClearIndexBuffer();
+                _selectedsplineIBO.AppendIndexBuffer(selected_spline_indices.ToArray());
+            }
+
+        }
+
+        private void get_selectedspline_index_buffer(spline_store spline, bool isSelected, ref List<int> spline_indices, ref int t_id)
+        {
+            if (isSelected == true)
+            {
+                for (int i = 0; i < SPLINE_VERTEX_COUNT - 1; i++)
+                {
+                    spline_indices.Add(t_id + i);
+                    spline_indices.Add(t_id + (i + 1));
+
+                }
+            }
+
+            t_id += SPLINE_VERTEX_COUNT;
+
+        }
+
+
+
+        public void clear_selected_splines()
+        {
+            selected_spline_ids.Clear();
+
+            // Clear the selected spline index buffer
+            _selectedsplineIBO.ClearIndexBuffer();
+        }
+
+
+        #endregion
 
 
     }

@@ -98,9 +98,17 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         private VertexBuffer _circleVBO;
         private IndexBuffer _circleIBO;
 
+        private IndexBuffer _selectedcircleIBO; // Index buffer for selected circles
+
         private Shader _circleShader;
 
 
+        private Vector4 circleVertexColor = new Vector4(1.0f, 1.0f, 1.0f, 1.0f);
+
+        private Vector4 selectedcircleVertexColor = new Vector4(1.0f, 0.0f, 0.0f, 1.0f);
+
+
+        public HashSet<int> selected_circle_ids { get; } = new HashSet<int>();
 
         public circlelist_store()
         {
@@ -180,6 +188,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             _circleVAO = new VertexArray();
             _circleVBO = new VertexBuffer(10);
             _circleIBO = new IndexBuffer(10);
+            _selectedcircleIBO = new IndexBuffer(10);
 
             var circleLayout = new VertexBufferLayout();
             circleLayout.AddFloat(2);  // Circle vertex position (x, y)
@@ -248,18 +257,24 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             _circleShader.SetMatrix4("uMVP", uMVP);
 
             Vector3 circleColor = gvariables_static.ColorUtils.get_CircleColor();
-            Vector4 circleVertexColor = new Vector4(circleColor.X, circleColor.Y, circleColor.Z, gvariables_static.geom_transparency);
+            this.circleVertexColor = new Vector4(circleColor.X, circleColor.Y, circleColor.Z, gvariables_static.geom_transparency);
 
-            _circleShader.SetVector4("lineVertexColor", circleVertexColor);
+            Vector3 selectedcircleColor = gvariables_static.ColorUtils.get_SelectionPtColor();
+            this.selectedcircleVertexColor = new Vector4(selectedcircleColor.X, selectedcircleColor.Y, selectedcircleColor.Z,
+                gvariables_static.geom_transparency);
 
         }
 
         public void paint_circles()
         {
+
             // Bind the shader
             _circleShader.Bind();
             _circleVAO.Bind();
             _circleIBO.Bind();
+
+
+            _circleShader.SetVector4("lineVertexColor", circleVertexColor);
 
             GL.LineWidth(gvariables_static.LineWidth); // Set the line width
 
@@ -270,7 +285,35 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             _circleVAO.UnBind();
             _circleIBO.UnBind();
 
+            // Paint the selected circles last so that they are on top of the other circles
+            paint_selected_circles();
+
         }
+
+
+
+        private void paint_selected_circles()
+        {
+            if (selected_circle_ids.Count == 0)
+                return;
+
+            // Paint the selected circles first
+            _circleShader.Bind();
+            _circleVAO.Bind();
+            _selectedcircleIBO.Bind();
+
+            _circleShader.SetVector4("lineVertexColor", selectedcircleVertexColor);
+
+            GL.LineWidth(gvariables_static.LineWidth + 2.0f); // Set the line width
+
+            // Draw the selected circles
+            GL.DrawElements(PrimitiveType.Lines, _selectedcircleIBO.BufferCount, DrawElementsType.UnsignedInt, 0);
+
+            _circleShader.UnBind();
+            _circleVAO.UnBind();
+            _selectedcircleIBO.UnBind();
+        }
+
 
 
 
@@ -334,15 +377,15 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             if (circle.type == 0) // Circle
             {
 
-                for (int i = 0; i < CIRCLE_VERTEX_COUNT-1; i++)
+                for (int i = 0; i < CIRCLE_VERTEX_COUNT - 1; i++)
                 {
                     circle_indices.Add(t_id + i);
                     circle_indices.Add(t_id + (i + 1));
-                
+
                 }
 
                 // Last index to first index to close the circle
-                circle_indices.Add(t_id + CIRCLE_VERTEX_COUNT-1);
+                circle_indices.Add(t_id + CIRCLE_VERTEX_COUNT - 1);
                 circle_indices.Add(t_id);
 
                 t_id += CIRCLE_VERTEX_COUNT;
@@ -371,7 +414,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                 {
                     circle_indices.Add(t_id + i);
                     circle_indices.Add(t_id + (i + 1));
-                  
+
                 }
 
                 t_id += arcVertexCount;
@@ -396,6 +439,166 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             }
 
         }
+
+
+        // Object selection 
+        #region "Object Selection"
+
+
+
+        public void add_selected_circles(Vector2 corner_pt1, Vector2 corner_pt2, bool IsRemove)
+        {
+            bool is_selection_changed = false;
+            List<int> t_selected_circle_ids = new List<int>();
+
+            foreach (var circle in circleMap.Values)
+            {
+                List<float> circle_vertices = new List<float>();
+                get_circle_vertex_buffer(circle, ref circle_vertices);
+
+
+                // Convert float vertices to Vector2 points
+                Vector2 StartPt = new Vector2(circle_vertices[0], circle_vertices[1]);
+                
+                bool isCircleSelected = false;
+                for (int i = 2; i < circle_vertices.Count; i += 2)
+                {
+                    Vector2 EndPt = new Vector2(circle_vertices[i], circle_vertices[i + 1]);
+
+                    if (gvariables_static.is_RectangleSelection)
+                    {
+                        // Check if the circle is within the selection rectangle
+                        isCircleSelected = gvariables_static.isEdgeIntersectRectangle(corner_pt1, corner_pt2, StartPt, EndPt);
+                    }
+                    else
+                    {
+                        // Check if the circle is within the selection circle
+                        isCircleSelected = gvariables_static.isEdgeIntersectCircle(corner_pt1, corner_pt2, StartPt, EndPt);
+                    }
+
+                    // Check if the circle is within the selection rectangle
+                    if (isCircleSelected)
+                    {
+                        t_selected_circle_ids.Add(circle.circle_id);
+                        break; // No need to check further segments if one is already selected
+                    }
+
+                    StartPt = EndPt;
+                }   
+
+            }
+
+
+            if (IsRemove == false)
+            {
+                // Add to the selected circle list
+                int initialCount = selected_circle_ids.Count;
+                this.selected_circle_ids.UnionWith(t_selected_circle_ids);
+                is_selection_changed = this.selected_circle_ids.Count != initialCount;
+            }
+            else
+            {
+                // Remove from the selected circle list
+                int initialCount = selected_circle_ids.Count;
+                this.selected_circle_ids.ExceptWith(t_selected_circle_ids);
+                is_selection_changed = this.selected_circle_ids.Count != initialCount;
+            }
+
+
+            if (is_selection_changed)
+            {
+                // Update the selected circle index buffer
+                List<int> selected_circle_indices = new List<int>();
+
+                int t_id = 0;
+                foreach (var circle in circleMap)
+                {
+                    bool isSelected = selected_circle_ids.Contains(circle.Key);
+                    get_selectedcircle_index_buffer(circle.Value, isSelected, ref selected_circle_indices, ref t_id);
+                }
+
+                // Update the selected circle index buffer
+                _selectedcircleIBO.ClearIndexBuffer();
+                _selectedcircleIBO.AppendIndexBuffer(selected_circle_indices.ToArray());
+            }
+
+        }
+
+
+
+
+
+        private void get_selectedcircle_index_buffer(circle_store circle, bool isSelected, ref List<int> circle_indices, ref int t_id)
+        {
+
+            if (circle.type == 0) // Circle
+            {
+                if (isSelected == true)
+                {
+                    for (int i = 0; i < CIRCLE_VERTEX_COUNT - 1; i++)
+                    {
+                        circle_indices.Add(t_id + i);
+                        circle_indices.Add(t_id + (i + 1));
+
+                    }
+
+                    // Last index to first index to close the circle
+                    circle_indices.Add(t_id + CIRCLE_VERTEX_COUNT - 1);
+                    circle_indices.Add(t_id);
+                }
+
+                t_id += CIRCLE_VERTEX_COUNT;
+
+            }
+            else if (circle.type == 1) // Arc
+            {
+                double startAngleRad = circle.startAngle;
+                double endAngleRad = circle.endAngle;
+
+                // DXF arcs sweep counter-clockwise from start to end
+                double sweep = endAngleRad - startAngleRad;
+
+                // Wrap into (0, 2π]
+                sweep = sweep % (2.0 * Math.PI);
+                if (sweep <= 0.0)
+                {
+                    sweep += 2.0 * Math.PI;
+                }
+
+
+                // Vertex count proportional to sweep, with a minimum of 2 so the loop is valid
+                int arcVertexCount = Math.Max(2, (int)Math.Ceiling(CIRCLE_VERTEX_COUNT * (sweep / (2.0 * Math.PI))));
+
+                if (isSelected == true)
+                {
+                    for (int i = 0; i < arcVertexCount - 1; i++)
+                    {
+                        circle_indices.Add(t_id + i);
+                        circle_indices.Add(t_id + (i + 1));
+
+                    }
+                }
+
+                t_id += arcVertexCount;
+
+            }
+        }
+
+
+
+        public void clear_selected_circles()
+        {
+            selected_circle_ids.Clear();
+
+            // Clear the selected circle index buffer
+            _selectedcircleIBO.ClearIndexBuffer();
+        }
+
+
+        #endregion
+
+
+
 
 
     }

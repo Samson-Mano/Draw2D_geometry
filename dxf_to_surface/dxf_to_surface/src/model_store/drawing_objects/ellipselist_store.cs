@@ -145,8 +145,18 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         private VertexBuffer _ellipseVBO;
         private IndexBuffer _ellipseIBO;
 
+        private IndexBuffer _selectedellipseIBO; // Index buffer for selected ellipses
+
         private Shader _ellipseShader;
 
+
+
+        private Vector4 ellipseVertexColor = new Vector4(1.0f, 1.0f, 1.0f, 1.0f);
+
+        private Vector4 selectedellipseVertexColor = new Vector4(1.0f, 0.0f, 0.0f, 1.0f);
+
+
+        public HashSet<int> selected_ellipse_ids { get; } = new HashSet<int>();
 
 
         public ellipselist_store()
@@ -252,6 +262,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             _ellipseVAO = new VertexArray();
             _ellipseVBO = new VertexBuffer(10);
             _ellipseIBO = new IndexBuffer(10);
+            _selectedellipseIBO = new IndexBuffer(10); // Initialize the selected ellipse index buffer
 
             var ellipseLayout = new VertexBufferLayout();
             ellipseLayout.AddFloat(2);  // Ellipse vertex position (x, y)
@@ -320,9 +331,11 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             _ellipseShader.SetMatrix4("uMVP", uMVP);
 
             Vector3 ellipseColor = gvariables_static.ColorUtils.get_EllipseColor();
-            Vector4 ellipseVertexColor = new Vector4(ellipseColor.X, ellipseColor.Y, ellipseColor.Z, gvariables_static.geom_transparency);
+            this.ellipseVertexColor = new Vector4(ellipseColor.X, ellipseColor.Y, ellipseColor.Z, gvariables_static.geom_transparency);
 
-            _ellipseShader.SetVector4("lineVertexColor", ellipseVertexColor);
+            Vector3 selectedellipseColor = gvariables_static.ColorUtils.get_SelectionPtColor();
+            this.selectedellipseVertexColor = new Vector4(selectedellipseColor.X, selectedellipseColor.Y, selectedellipseColor.Z,
+                gvariables_static.geom_transparency);
 
         }
 
@@ -334,6 +347,8 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             _ellipseVAO.Bind();
             _ellipseIBO.Bind();
 
+            _ellipseShader.SetVector4("lineVertexColor", ellipseVertexColor);
+
             GL.LineWidth(gvariables_static.LineWidth); // Set the line width
 
             // Draw the lines
@@ -343,6 +358,33 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             _ellipseVAO.UnBind();
             _ellipseIBO.UnBind();
 
+            // Paint the selected ellipses last so that they are on top of the other ellipses
+            paint_selected_ellipses();
+
+        }
+
+
+
+        private void paint_selected_ellipses()
+        {
+            if (selected_ellipse_ids.Count == 0)
+                return;
+
+            // Paint the selected ellipses first
+            _ellipseShader.Bind();
+            _ellipseVAO.Bind();
+            _selectedellipseIBO.Bind();
+
+            _ellipseShader.SetVector4("lineVertexColor", selectedellipseVertexColor);
+
+            GL.LineWidth(gvariables_static.LineWidth + 2.0f); // Set the line width
+
+            // Draw the selected ellipses
+            GL.DrawElements(PrimitiveType.Lines, _selectedellipseIBO.BufferCount, DrawElementsType.UnsignedInt, 0);
+
+            _ellipseShader.UnBind();
+            _ellipseVAO.UnBind();
+            _selectedellipseIBO.UnBind();
         }
 
 
@@ -485,6 +527,164 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             }
         }
 
+
+
+        // Object selection 
+        #region "Object Selection"
+
+
+        public void add_selected_ellipses(Vector2 corner_pt1, Vector2 corner_pt2, bool IsRemove)
+        {
+            bool is_selection_changed = false;
+            List<int> t_selected_ellipse_ids = new List<int>();
+
+            foreach (var ellipse in ellipseMap.Values)
+            {
+                List<float> ellipse_vertices = new List<float>();
+                get_ellipse_vertex_buffer(ellipse, ref ellipse_vertices);
+
+
+                // Convert float vertices to Vector2 points
+                Vector2 StartPt = new Vector2(ellipse_vertices[0], ellipse_vertices[1]);
+
+                bool isEllipseSelected = false;
+                for (int i = 2; i < ellipse_vertices.Count; i += 2)
+                {
+                    Vector2 EndPt = new Vector2(ellipse_vertices[i], ellipse_vertices[i + 1]);
+
+                    if (gvariables_static.is_RectangleSelection)
+                    {
+                        // Check if the ellipse is within the selection rectangle
+                        isEllipseSelected = gvariables_static.isEdgeIntersectRectangle(corner_pt1, corner_pt2, StartPt, EndPt);
+                    }
+                    else
+                    {
+                        // Check if the ellipse is within the selection circle
+                        isEllipseSelected = gvariables_static.isEdgeIntersectCircle(corner_pt1, corner_pt2, StartPt, EndPt);
+                    }
+
+                    // Check if the ellipse is within the selection rectangle
+                    if (isEllipseSelected)
+                    {
+                        t_selected_ellipse_ids.Add(ellipse.ellipse_id);
+                        break; // No need to check further segments if one is already selected
+                    }
+
+                    StartPt = EndPt;
+                }
+
+            }
+
+
+            if (IsRemove == false)
+            {
+                // Add to the selected ellipse list
+                int initialCount = selected_ellipse_ids.Count;
+                this.selected_ellipse_ids.UnionWith(t_selected_ellipse_ids);
+                is_selection_changed = this.selected_ellipse_ids.Count != initialCount;
+            }
+            else
+            {
+                // Remove from the selected ellipse list
+                int initialCount = selected_ellipse_ids.Count;
+                this.selected_ellipse_ids.ExceptWith(t_selected_ellipse_ids);
+                is_selection_changed = this.selected_ellipse_ids.Count != initialCount;
+            }
+
+
+            if (is_selection_changed)
+            {
+                // Update the selected ellipse index buffer
+                List<int> selected_ellipse_indices = new List<int>();
+
+                int t_id = 0;
+                foreach (var ellipse in ellipseMap)
+                {
+                    bool isSelected = selected_ellipse_ids.Contains(ellipse.Key);
+                    get_selectedellipse_index_buffer(ellipse.Value, isSelected, ref selected_ellipse_indices, ref t_id);
+                }
+
+                // Update the selected ellipse index buffer
+                _selectedellipseIBO.ClearIndexBuffer();
+                _selectedellipseIBO.AppendIndexBuffer(selected_ellipse_indices.ToArray());
+            }
+
+        }
+
+
+
+
+
+        private void get_selectedellipse_index_buffer(ellipse_store ellipse, bool isSelected, ref List<int> ellipse_indices, ref int t_id)
+        {
+
+            if (ellipse.type == 0) // Full Ellipse
+            {
+                if (isSelected == true)
+                {
+                    for (int i = 0; i < ELLIPSE_VERTEX_COUNT - 1; i++)
+                    {
+                        ellipse_indices.Add(t_id + i);
+                        ellipse_indices.Add(t_id + (i + 1));
+
+                    }
+
+                    // Last index to first index to close the ellipse
+                    ellipse_indices.Add(t_id + ELLIPSE_VERTEX_COUNT - 1);
+                    ellipse_indices.Add(t_id);
+                }
+
+                t_id += ELLIPSE_VERTEX_COUNT;
+
+            }
+            else if (ellipse.type == 1) // Elliptical Arc
+            {
+                double startAngleRad = ellipse.startParameter;
+                double endAngleRad = ellipse.endParameter;
+
+                // DXF arcs sweep counter-clockwise from start to end
+                double sweep = endAngleRad - startAngleRad;
+
+                // Wrap into (0, 2π]
+                sweep = sweep % (2.0 * Math.PI);
+                if (sweep <= 0.0)
+                {
+                    sweep += 2.0 * Math.PI;
+                }
+
+
+                // Vertex count proportional to sweep, with a minimum of 2 so the loop is valid
+                int arcVertexCount = Math.Max(2, (int)Math.Ceiling(ELLIPSE_VERTEX_COUNT * (sweep / (2.0 * Math.PI))));
+
+                if (isSelected == true)
+                {
+
+                    for (int i = 0; i < arcVertexCount - 1; i++)
+                    {
+                        ellipse_indices.Add(t_id + i);
+                        ellipse_indices.Add(t_id + (i + 1));
+
+                    }
+                }
+
+                t_id += arcVertexCount;
+
+            }
+        }
+
+
+
+
+        public void clear_selected_ellipses()
+        {
+            selected_ellipse_ids.Clear();
+
+            // Clear the selected ellipse index buffer
+            _selectedellipseIBO.ClearIndexBuffer();
+        }
+
+
+        #endregion
 
 
     }
