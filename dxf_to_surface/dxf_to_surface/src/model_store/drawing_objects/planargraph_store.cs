@@ -33,6 +33,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         private int _nextPointId = 0;
 
         public Dictionary<int, halfedge_store> HalfEdges { get; set; } = new Dictionary<int, halfedge_store>();
+
         public List<region_store> Regions { get; set; } = new List<region_store>();
 
 

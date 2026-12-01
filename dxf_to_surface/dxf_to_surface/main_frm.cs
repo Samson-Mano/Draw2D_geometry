@@ -403,6 +403,45 @@ namespace dxf_to_surface
 
         private void surfaceConstraintToolStripMenuItem_Click(object sender, EventArgs e)
         {
+            if (modeldata.IsModelSet == false)
+                return;
+
+
+            // Check if surfaceconstraint_Form is null or disposed
+            if (surfaceconstraint_Form == null || surfaceconstraint_Form.IsDisposed)
+            {
+                surfaceconstraint_Form = new surfaceconstraint_frm(ref modeldata);
+
+                // Make it behave like a tool window
+                surfaceconstraint_Form.FormBorderStyle = FormBorderStyle.SizableToolWindow;
+                surfaceconstraint_Form.ShowInTaskbar = false;
+                surfaceconstraint_Form.TopLevel = true;
+                surfaceconstraint_Form.Owner = this;
+
+
+                // Set the start position to manual so we can control placement
+                surfaceconstraint_Form.StartPosition = FormStartPosition.Manual;
+
+                // Center the form on the parent
+                CenterFormOnParent(surfaceconstraint_Form);
+            }
+
+            // Turn on Flag Edge Constraint update form is open
+            modeldata.isEdgeConstraintUpdateInProgress = true;
+            modeldata.drawing_data.clear_selected_edges();
+
+            // Show the form
+            if (!surfaceconstraint_Form.Visible)
+            {
+                surfaceconstraint_Form.update_dataGridView();
+                // surfaceconstraint_Form.update_selected_surface_list();
+                surfaceconstraint_Form.Show(this);
+            }
+
+            surfaceconstraint_Form.BringToFront();
+
+            glControl_main_panel.Invalidate();
+
 
         }
 

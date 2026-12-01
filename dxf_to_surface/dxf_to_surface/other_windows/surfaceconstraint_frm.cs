@@ -22,6 +22,11 @@ namespace dxf_to_surface.other_windows
         {
             InitializeComponent();
             this.model_data = model_data;
+
+
+            dataGridView_surfacedata.Columns[2].DefaultCellStyle.WrapMode = DataGridViewTriState.True;
+            dataGridView_surfacedata.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCells;
+
         }
 
         private void rectangleSelectionToolStripMenuItem_Click(object sender, EventArgs e) => SetSelectionMode(true);
@@ -45,7 +50,14 @@ namespace dxf_to_surface.other_windows
         }
 
 
+        public void update_dataGridView()
+        {
 
+            // Surface ID, Node Pt IDs, Outer Half edge IDs, Nested Surface IDs, Nested Half edge IDs, Surface Area
+
+
+
+        }
 
 
 
