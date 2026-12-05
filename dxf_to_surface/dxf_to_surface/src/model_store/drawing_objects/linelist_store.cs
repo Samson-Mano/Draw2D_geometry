@@ -118,8 +118,8 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         private void InitializeShader()
         {
             // Create Shader
-            _lineShader = new Shader(ShaderLibrary.get_vertex_shader(ShaderLibrary.ShaderType.LineShader),
-                ShaderLibrary.get_fragment_shader(ShaderLibrary.ShaderType.LineShader));
+            _lineShader = new Shader(ShaderLibrary.get_vertex_shader(ShaderLibrary.ShaderType.Draw3DLineShader),
+                ShaderLibrary.get_fragment_shader(ShaderLibrary.ShaderType.Draw3DLineShader));
 
         }
 
@@ -134,6 +134,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
             var lineLayout = new VertexBufferLayout();
             lineLayout.AddFloat(2);  // Line vertex position (x, y)
+            lineLayout.AddFloat(2);  // Line texture coordinates (u, v)
 
             _lineVAO.Add_vertexBuffer(_lineVBO, lineLayout);
 
@@ -143,31 +144,18 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         public void UpdateBuffers()
         {
 
-            // Set the buffer for index (2 indices per line)
+            // Set the buffer for index
             List<int> line_indices = new List<int>();
-
-            // Set the line index buffers
-            int t_id = 0;
-            foreach (var line in lineMap)
-            {
-                get_line_index_buffer(line.Value, ref line_indices, ref t_id);
-            }
-
-            // Update the index buffer
-            _lineIBO.ClearIndexBuffer();
-            _lineIBO.AppendIndexBuffer(line_indices.ToArray());
-
 
             // Define the vertex buffer size for a character
             List<float> line_vertices = new List<float>();
 
-            // Set the line vertex buffers
-            foreach (var line in lineMap)
-            {
-                // Add vertex buffers
-                get_line_vertex_buffer(line.Value, ref line_vertices);
-            }
+            get_line_buffers(ref line_vertices, ref line_indices);
 
+
+            // Update the index buffer
+            _lineIBO.ClearIndexBuffer();
+            _lineIBO.AppendIndexBuffer(line_indices.ToArray());
 
             // Update the vertex buffer
             _lineVBO.ClearVertexBuffer();
@@ -208,6 +196,9 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             this.selectedLineVertexColor = new Vector4(selectedlineColor.X, selectedlineColor.Y, selectedlineColor.Z, 
                 gvariables_static.geom_transparency);
 
+            _lineShader.SetVector4("vertexColor", lineVertexColor);
+            _lineShader.SetVector4("uSelectionColor", selectedLineVertexColor);
+
         }
 
 
@@ -219,12 +210,10 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             _lineVAO.Bind();
             _lineIBO.Bind();
 
-            _lineShader.SetVector4("lineVertexColor", lineVertexColor);
+            _lineShader.SetFloat("isSelected", 0.0f);
 
-            GL.LineWidth(gvariables_static.LineWidth); // Set the line width
-
-            // Draw the lines
-            GL.DrawElements(PrimitiveType.Lines, _lineIBO.BufferCount, DrawElementsType.UnsignedInt, 0);
+            // Draw the lines as quads (two triangles per line)
+            GL.DrawElements(PrimitiveType.Triangles, _lineIBO.BufferCount, DrawElementsType.UnsignedInt, 0);
 
             _lineShader.UnBind();
             _lineVAO.UnBind();
@@ -247,12 +236,10 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             _lineVAO.Bind();
             _selectedlineIBO.Bind();
 
-            _lineShader.SetVector4("lineVertexColor", selectedLineVertexColor);
+            _lineShader.SetFloat("isSelected", 1.0f);
 
-            GL.LineWidth(gvariables_static.LineWidth + 2.0f); // Set the line width
-            
             // Draw the selected lines
-            GL.DrawElements(PrimitiveType.Lines, _selectedlineIBO.BufferCount, DrawElementsType.UnsignedInt, 0);
+            GL.DrawElements(PrimitiveType.Triangles, _selectedlineIBO.BufferCount, DrawElementsType.UnsignedInt, 0);
 
             _lineShader.UnBind();
             _lineVAO.UnBind();
@@ -260,31 +247,56 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         }
 
 
-
-        private void get_line_vertex_buffer(line_store line, ref List<float> line_vertices)
+        private void get_line_buffers(ref List<float> line_vertices, ref List<int> line_indices)
         {
+            int t_id = 0;
+            foreach (line_store line in lineMap.Values)
+            {
+                // Get the start and end points of the line
+                Vector2 startPt = line.lineStartPt;
+                Vector2 endPt = line.lineEndPt;
 
-            // Start point
-            line_vertices.Add(line.lineStartPt.X);
-            line_vertices.Add(line.lineStartPt.Y);
+                // 1. Coumpute the direction vector of the line
+                Vector2 direction = endPt - startPt;
+                Vector2 normalizedDir = direction.Normalized();
 
-            // End point
-            line_vertices.Add(line.lineEndPt.X);
-            line_vertices.Add(line.lineEndPt.Y);
+                // 2. Compute the perpendicular vector to the line
+                Vector2 perpendicular = new Vector2(-normalizedDir.Y, normalizedDir.X);
 
-        }
+                // 3. Offset the distance (half distance) along the perpendicular vector to create a "thick" line
+                Vector2 offset = perpendicular * (gvariables_static.LineThickness * 0.5f);
+
+                // 4. Generate hte 4 corner points of our thick line quad container
+                Vector2 tl = startPt + offset; // Top-left corner
+                Vector2 bl = startPt - offset; // Bottom-left corner
+                Vector2 tr = endPt + offset; // Top-right corner
+                Vector2 br = endPt - offset; // Bottom-right corner
+
+                // 5. Add the vertices to the vertex buffer
+                float[] quadVertices = new float[]
+                {
+                    tl.X, tl.Y, 0.0f, 1.0f, // Top-left
+                    bl.X, bl.Y, 0.0f, -1.0f, // Bottom-left
+                    tr.X, tr.Y, 1.0f, 1.0f, // Top-right
+                    br.X, br.Y, 1.0f, -1.0f // Bottom-right 
+                };
+
+                line_vertices.AddRange(quadVertices);
 
 
+                // 6. Add the indices for the quad (two triangles)
+                int[] quadIndices = new int[]
+                {
+                    (t_id * 4) + 0, (t_id * 4) + 1, (t_id * 4) + 2, // First triangle
+                    (t_id * 4) + 2, (t_id * 4) + 1, (t_id * 4) + 3 // Second triangle
+                };
+                
+                line_indices.AddRange(quadIndices);
 
-        private void get_line_index_buffer(line_store line, ref List<int> line_indices, ref int t_id)
-        {
- 
-            line_indices.Add((t_id * 2) + 0);     // Start point index
-            line_indices.Add((t_id * 2) + 1); // End point index
+                t_id++;
 
-            t_id++;
-
-        }
+            }
+        }   
 
 
         public void getModelScalingPoints(ref List<Vector2> scalingPoints)
@@ -369,8 +381,14 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         {
             if (isSelected == true)
             {
-                selected_line_indices.Add((t_id * 2) + 0);     // Start point index
-                selected_line_indices.Add((t_id * 2) + 1); // End point index
+                int[] quadIndices = new int[]
+                    {
+                    (t_id * 4) + 0, (t_id * 4) + 1, (t_id * 4) + 2, // First triangle
+                    (t_id * 4) + 2, (t_id * 4) + 1, (t_id * 4) + 3 // Second triangle
+                    };
+
+                selected_line_indices.AddRange(quadIndices);
+
             }
 
             t_id++;

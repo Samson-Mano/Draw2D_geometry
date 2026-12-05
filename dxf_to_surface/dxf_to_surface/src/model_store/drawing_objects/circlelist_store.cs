@@ -91,7 +91,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         public Dictionary<int, circle_store> circleMap { get; } = new Dictionary<int, circle_store>();
         private int circleCount = 0;
 
-        private const int CIRCLE_VERTEX_COUNT = 200; // Number of vertices to approximate a circle or arc
+        private const int CIRCLE_VERTEX_COUNT = 100; // Number of vertices to approximate a circle or arc
 
         // Rendering resources
         private VertexArray _circleVAO;
@@ -176,8 +176,8 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         private void InitializeShader()
         {
             // Create Shader
-            _circleShader = new Shader(ShaderLibrary.get_vertex_shader(ShaderLibrary.ShaderType.LineShader),
-                ShaderLibrary.get_fragment_shader(ShaderLibrary.ShaderType.LineShader));
+            _circleShader = new Shader(ShaderLibrary.get_vertex_shader(ShaderLibrary.ShaderType.Draw3DLineShader),
+                ShaderLibrary.get_fragment_shader(ShaderLibrary.ShaderType.Draw3DLineShader));
         }
 
 
@@ -191,7 +191,9 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             _selectedcircleIBO = new IndexBuffer(10);
 
             var circleLayout = new VertexBufferLayout();
-            circleLayout.AddFloat(2);  // Circle vertex position (x, y)
+            circleLayout.AddFloat(2);  // Circle line segment vertex position (x, y)
+            circleLayout.AddFloat(2);  // Circle line segment texture coordinates (u, v)
+
 
             _circleVAO.Add_vertexBuffer(_circleVBO, circleLayout);
         }
@@ -199,31 +201,18 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
         public void UpdateBuffers()
         {
-            // Set the buffer for index (2 indices per line)
+            // Set the buffer for index
             List<int> circlelinesegment_indices = new List<int>();
-
-            // Set the line index buffers
-            int t_id = 0;
-            foreach (var circle in circleMap)
-            {
-                get_circle_index_buffer(circle.Value, ref circlelinesegment_indices, ref t_id);
-            }
-
-            // Update the index buffer
-            _circleIBO.ClearIndexBuffer();
-            _circleIBO.AppendIndexBuffer(circlelinesegment_indices.ToArray());
-
 
             // Define the vertex buffer size for a character
             List<float> circlelinesegment_vertices = new List<float>();
 
-            // Set the line vertex buffers
-            foreach (var circle in circleMap)
-            {
-                // Add vertex buffers
-                get_circle_vertex_buffer(circle.Value, ref circlelinesegment_vertices);
-            }
+            get_circle_buffers(ref circlelinesegment_vertices, ref circlelinesegment_indices);
 
+
+            // Update the index buffer
+            _circleIBO.ClearIndexBuffer();
+            _circleIBO.AppendIndexBuffer(circlelinesegment_indices.ToArray());
 
             // Update the vertex buffer
             _circleVBO.ClearVertexBuffer();
@@ -263,6 +252,9 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             this.selectedcircleVertexColor = new Vector4(selectedcircleColor.X, selectedcircleColor.Y, selectedcircleColor.Z,
                 gvariables_static.geom_transparency);
 
+            _circleShader.SetVector4("vertexColor", circleVertexColor);
+            _circleShader.SetVector4("uSelectionColor", selectedcircleVertexColor);
+
         }
 
         public void paint_circles()
@@ -273,13 +265,11 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             _circleVAO.Bind();
             _circleIBO.Bind();
 
-
-            _circleShader.SetVector4("lineVertexColor", circleVertexColor);
-
-            GL.LineWidth(gvariables_static.LineWidth); // Set the line width
+            // _circleShader.SetVector4("vertexColor", circleVertexColor);
+            _circleShader.SetFloat("isSelected", 0.0f);
 
             // Draw the lines
-            GL.DrawElements(PrimitiveType.Lines, _circleIBO.BufferCount, DrawElementsType.UnsignedInt, 0);
+            GL.DrawElements(PrimitiveType.Triangles, _circleIBO.BufferCount, DrawElementsType.UnsignedInt, 0);
 
             _circleShader.UnBind();
             _circleVAO.UnBind();
@@ -302,12 +292,10 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             _circleVAO.Bind();
             _selectedcircleIBO.Bind();
 
-            _circleShader.SetVector4("lineVertexColor", selectedcircleVertexColor);
-
-            GL.LineWidth(gvariables_static.LineWidth + 2.0f); // Set the line width
+            _circleShader.SetFloat("isSelected", 1.0f);
 
             // Draw the selected circles
-            GL.DrawElements(PrimitiveType.Lines, _selectedcircleIBO.BufferCount, DrawElementsType.UnsignedInt, 0);
+            GL.DrawElements(PrimitiveType.Triangles, _selectedcircleIBO.BufferCount, DrawElementsType.UnsignedInt, 0);
 
             _circleShader.UnBind();
             _circleVAO.UnBind();
@@ -315,9 +303,215 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         }
 
 
+        private void get_circle_buffers(ref List<float> circle_vertices, ref List<int> circle_indices)
+        {
+            int t_id = 0;
+            double x_loc = 0.0, y_loc = 0.0;
+
+            foreach (circle_store circle in circleMap.Values)
+            {
+
+                if (circle.type == 0) // Circle
+                {
+                    double angle_step_rad = (2.0 * Math.PI) / (double)CIRCLE_VERTEX_COUNT;
+
+                    x_loc = circle.circleCenterPt.X + (float)(circle.circleRadius * Math.Cos((CIRCLE_VERTEX_COUNT - 1) * angle_step_rad));
+                    y_loc = circle.circleCenterPt.Y + (float)(circle.circleRadius * Math.Sin((CIRCLE_VERTEX_COUNT - 1) * angle_step_rad));
+
+                    // Calculate the previous start point for the first segment
+                    Vector2 prevstartPt = new Vector2((float)x_loc, (float)y_loc);
+
+                    Vector2 startPt = new Vector2((float)(circle.circleCenterPt.X + circle.circleRadius), (float)circle.circleCenterPt.Y);
+
+                    for (int i = 1; i < CIRCLE_VERTEX_COUNT + 1; i++)
+                    {
+
+                        int i_step = i % CIRCLE_VERTEX_COUNT; // Wrap around to 0 after reaching CIRCLE_VERTEX_COUNT
+
+                        x_loc = circle.circleCenterPt.X + (float)(circle.circleRadius * Math.Cos(i_step * angle_step_rad));
+                        y_loc = circle.circleCenterPt.Y + (float)(circle.circleRadius * Math.Sin(i_step * angle_step_rad));
+
+                        Vector2 endPt = new Vector2((float)x_loc, (float)y_loc);
+
+                        int i_step_next = (i + 1) % CIRCLE_VERTEX_COUNT; // Wrap around to 0 after reaching CIRCLE_VERTEX_COUNT
+
+                        x_loc = circle.circleCenterPt.X + (float)(circle.circleRadius * Math.Cos(i_step_next * angle_step_rad));
+                        y_loc = circle.circleCenterPt.Y + (float)(circle.circleRadius * Math.Sin(i_step_next * angle_step_rad));
+
+                        Vector2 nextendPt = new Vector2((float)x_loc, (float)y_loc);
+
+                        // 1. Compute the direction vector of the line segment
+                        Vector2 directionprev = startPt - prevstartPt;
+                        Vector2 direction = endPt - startPt;
+                        Vector2 directionnext = nextendPt - endPt;
+
+                        Vector2 resultantDir_startPt = directionprev + direction;
+                        Vector2 resultantDir_endPt = direction + directionnext;
+
+                        Vector2 normalizedDir_startPt = resultantDir_startPt.Normalized();
+                        Vector2 normalizedDir_endPt = resultantDir_endPt.Normalized();
+
+                        // 2. Compute the perpendicular vector (normal) to the direction
+                        Vector2 perpendicular_startPt = new Vector2(-normalizedDir_startPt.Y, normalizedDir_startPt.X);
+                        Vector2 perpendicular_endPt = new Vector2(-normalizedDir_endPt.Y, normalizedDir_endPt.X);
+
+                        // 3. Offset the start and end points by half the line width in the direction of the perpendicular vector
+                        Vector2 startoffset = perpendicular_startPt * (gvariables_static.LineThickness * 0.5f);
+                        Vector2 endoffset = perpendicular_endPt * (gvariables_static.LineThickness * 0.5f);
+
+                        // 4. Generate te 4 corner points of the quad representing the line segment
+                        Vector2 tl = startPt + startoffset; // Top-left
+                        Vector2 bl = startPt - startoffset; // Bottom-left
+                        Vector2 tr = endPt + endoffset;   // Top-right
+                        Vector2 br = endPt - endoffset;   // Bottom-right
+
+                        // 5. Add the vertices to the list
+                        float[] quadVertices = new float[]
+                        {
+                            tl.X, tl.Y, 0.0f, 1.0f, // Top-left
+                            bl.X, bl.Y, 0.0f, -1.0f, // Bottom-left
+                            tr.X, tr.Y, 1.0f, 1.0f, // Top-right
+                            br.X, br.Y, 1.0f, -1.0f // Bottom-right 
+                        };
 
 
-        private void get_circle_vertex_buffer(circle_store circle, ref List<float> circle_vertices)
+                        circle_vertices.AddRange(quadVertices);
+
+                        // 6. Add the indices for the quad (two triangles)
+                        int[] quadIndices = new int[]
+                        {
+                            (t_id * 4) + 0, (t_id * 4) + 1, (t_id * 4) + 2, // First triangle
+                            (t_id * 4) + 2, (t_id * 4) + 1, (t_id * 4) + 3  // Second triangle
+                        };
+
+                        circle_indices.AddRange(quadIndices);
+
+                        t_id++;
+
+                        // Update the previous start point for the next segment
+                        prevstartPt = startPt;
+                        startPt = endPt;
+                    }
+                }
+                else if (circle.type == 1) // Arc
+                {
+
+                    double startAngleRad = circle.startAngle;
+                    double endAngleRad = circle.endAngle;
+
+                    // DXF arcs sweep counter-clockwise from start to end
+                    double sweep = endAngleRad - startAngleRad;
+
+                    // Wrap into (0, 2π]
+                    sweep = sweep % (2.0 * Math.PI);
+                    if (sweep <= 0.0)
+                    {
+                        sweep += 2.0 * Math.PI;
+                    }
+
+                    // Vertex count proportional to sweep, with a minimum of 2 so the loop is valid
+                    int arcVertexCount = Math.Max(2, (int)Math.Ceiling(CIRCLE_VERTEX_COUNT * (sweep / (2.0 * Math.PI))));
+
+                    //________________________________________________________________________________________________________________
+
+                    double angle_step_rad = (double)(sweep) / (double)(arcVertexCount - 1);
+                    double angle_at_i = startAngleRad - angle_step_rad;
+
+                    x_loc = circle.circleCenterPt.X + (float)(circle.circleRadius * Math.Cos(angle_at_i));
+                    y_loc = circle.circleCenterPt.Y + (float)(circle.circleRadius * Math.Sin(angle_at_i));
+
+                    // Calculate the previous start point for the first segment
+                    Vector2 prevstartPt = new Vector2((float)x_loc, (float)y_loc);
+
+                    angle_at_i = startAngleRad;
+
+                    x_loc = circle.circleCenterPt.X + (float)(circle.circleRadius * Math.Cos(angle_at_i));
+                    y_loc = circle.circleCenterPt.Y + (float)(circle.circleRadius * Math.Sin(angle_at_i));
+
+                    Vector2 startPt = new Vector2((float)x_loc, (float)y_loc);
+
+                    for (int i = 0; i < arcVertexCount - 1; i++)
+                    {
+
+                        double t = (double)(i + 1) / (double)(arcVertexCount - 1);
+                        angle_at_i = startAngleRad + t * sweep;
+
+                        x_loc = circle.circleCenterPt.X + (float)(circle.circleRadius * Math.Cos(angle_at_i));
+                        y_loc = circle.circleCenterPt.Y + (float)(circle.circleRadius * Math.Sin(angle_at_i));
+
+                        Vector2 endPt = new Vector2((float)x_loc, (float)y_loc);
+
+
+                        t = (double)(i + 2) / (double)(arcVertexCount - 1);
+                        angle_at_i = startAngleRad + t * sweep;
+
+                        x_loc = circle.circleCenterPt.X + (float)(circle.circleRadius * Math.Cos(angle_at_i));
+                        y_loc = circle.circleCenterPt.Y + (float)(circle.circleRadius * Math.Sin(angle_at_i));
+
+                        Vector2 nextendPt = new Vector2((float)x_loc, (float)y_loc);
+
+
+                        // 1. Compute the direction vector of the line segment
+                        Vector2 directionprev = startPt - prevstartPt;
+                        Vector2 direction = endPt - startPt;
+                        Vector2 directionnext = nextendPt - endPt;
+
+                        Vector2 resultantDir_startPt = directionprev + direction;
+                        Vector2 resultantDir_endPt = direction + directionnext;
+
+                        Vector2 normalizedDir_startPt = resultantDir_startPt.Normalized();
+                        Vector2 normalizedDir_endPt = resultantDir_endPt.Normalized();
+
+                        // 2. Compute the perpendicular vector (normal) to the direction
+                        Vector2 perpendicular_startPt = new Vector2(-normalizedDir_startPt.Y, normalizedDir_startPt.X);
+                        Vector2 perpendicular_endPt = new Vector2(-normalizedDir_endPt.Y, normalizedDir_endPt.X);
+
+                        // 3. Offset the start and end points by half the line width in the direction of the perpendicular vector
+                        Vector2 startoffset = perpendicular_startPt * (gvariables_static.LineThickness / 2.0f);
+                        Vector2 endoffset = perpendicular_endPt * (gvariables_static.LineThickness / 2.0f);
+
+                        // 4. Generate te 4 corner points of the quad representing the line segment
+                        Vector2 tl = startPt + startoffset; // Top-left
+                        Vector2 bl = startPt - startoffset; // Bottom-left
+                        Vector2 tr = endPt + endoffset;   // Top-right
+                        Vector2 br = endPt - endoffset;   // Bottom-right
+
+                        // 5. Add the vertices to the list
+                        float[] quadVertices = new float[]
+                        {
+                            tl.X, tl.Y, 0.0f, 1.0f, // Top-left
+                            bl.X, bl.Y, 0.0f, -1.0f, // Bottom-left
+                            tr.X, tr.Y, 1.0f, 1.0f, // Top-right
+                            br.X, br.Y, 1.0f, -1.0f // Bottom-right 
+                        };
+
+
+                        circle_vertices.AddRange(quadVertices);
+
+                        // 6. Add the indices for the quad (two triangles)
+                        int[] quadIndices = new int[]
+                        {
+                            (t_id * 4) + 0, (t_id * 4) + 1, (t_id * 4) + 2, // First triangle
+                            (t_id * 4) + 2, (t_id * 4) + 1, (t_id * 4) + 3  // Second triangle
+                        };
+
+                        circle_indices.AddRange(quadIndices);
+
+                        t_id++;
+
+                        // Update the previous start point for the next segment
+                        prevstartPt = startPt;
+                        startPt = endPt;
+                    }
+
+                }
+
+            }
+
+        }
+
+
+        private void get_circle_vertices(circle_store circle, ref List<Vector2> circle_vertices)
         {
             if (circle.type == 0) // Circle
             {
@@ -329,8 +523,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                     float x = circle.circleCenterPt.X + (float)(circle.circleRadius * Math.Cos(angle));
                     float y = circle.circleCenterPt.Y + (float)(circle.circleRadius * Math.Sin(angle));
 
-                    circle_vertices.Add(x);
-                    circle_vertices.Add(y);
+                    circle_vertices.Add(new Vector2(x, y));
                 }
             }
             else if (circle.type == 1) // Arc
@@ -362,80 +555,19 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                     float x = circle.circleCenterPt.X + (float)(circle.circleRadius * Math.Cos(angle));
                     float y = circle.circleCenterPt.Y + (float)(circle.circleRadius * Math.Sin(angle));
 
-                    circle_vertices.Add(x);
-                    circle_vertices.Add(y);
+                    circle_vertices.Add(new Vector2(x, y));
                 }
             }
 
-        }
-
-
-
-        private void get_circle_index_buffer(circle_store circle, ref List<int> circle_indices, ref int t_id)
-        {
-
-            if (circle.type == 0) // Circle
-            {
-
-                for (int i = 0; i < CIRCLE_VERTEX_COUNT - 1; i++)
-                {
-                    circle_indices.Add(t_id + i);
-                    circle_indices.Add(t_id + (i + 1));
-
-                }
-
-                // Last index to first index to close the circle
-                circle_indices.Add(t_id + CIRCLE_VERTEX_COUNT - 1);
-                circle_indices.Add(t_id);
-
-                t_id += CIRCLE_VERTEX_COUNT;
-
-            }
-            else if (circle.type == 1) // Arc
-            {
-                double startAngleRad = circle.startAngle;
-                double endAngleRad = circle.endAngle;
-
-                // DXF arcs sweep counter-clockwise from start to end
-                double sweep = endAngleRad - startAngleRad;
-
-                // Wrap into (0, 2π]
-                sweep = sweep % (2.0 * Math.PI);
-                if (sweep <= 0.0)
-                {
-                    sweep += 2.0 * Math.PI;
-                }
-
-
-                // Vertex count proportional to sweep, with a minimum of 2 so the loop is valid
-                int arcVertexCount = Math.Max(2, (int)Math.Ceiling(CIRCLE_VERTEX_COUNT * (sweep / (2.0 * Math.PI))));
-
-                for (int i = 0; i < arcVertexCount - 1; i++)
-                {
-                    circle_indices.Add(t_id + i);
-                    circle_indices.Add(t_id + (i + 1));
-
-                }
-
-                t_id += arcVertexCount;
-
-            }
         }
 
 
 
         public void getModelScalingPoints(ref List<Vector2> scalingPoints)
         {
-            List<float> circle_vertices = new List<float>();
-
             foreach (var circle in circleMap.Values)
             {
-                get_circle_vertex_buffer(circle, ref circle_vertices);
-            }
-
-            for (int i = 0; i < circle_vertices.Count; i += 2)
-            {
-                scalingPoints.Add(new Vector2(circle_vertices[i], circle_vertices[i + 1]));
+                get_circle_vertices(circle, ref scalingPoints);
             }
 
         }
@@ -453,17 +585,17 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
             foreach (var circle in circleMap.Values)
             {
-                List<float> circle_vertices = new List<float>();
-                get_circle_vertex_buffer(circle, ref circle_vertices);
+                List<Vector2> circle_vertices = new List<Vector2>();
+                get_circle_vertices(circle, ref circle_vertices);
 
 
                 // Convert float vertices to Vector2 points
-                Vector2 StartPt = new Vector2(circle_vertices[0], circle_vertices[1]);
+                Vector2 StartPt = circle_vertices[0];
                 
                 bool isCircleSelected = false;
-                for (int i = 2; i < circle_vertices.Count; i += 2)
+                for (int i = 1; i < circle_vertices.Count; i++)
                 {
-                    Vector2 EndPt = new Vector2(circle_vertices[i], circle_vertices[i + 1]);
+                    Vector2 EndPt = circle_vertices[i];
 
                     if (gvariables_static.is_RectangleSelection)
                     {
@@ -537,17 +669,31 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                 {
                     for (int i = 0; i < CIRCLE_VERTEX_COUNT - 1; i++)
                     {
-                        circle_indices.Add(t_id + i);
-                        circle_indices.Add(t_id + (i + 1));
+                        int[] quadIndices1 = new int[]
+                        {
+                            (t_id * 4) +  0, (t_id * 4)  + 1, (t_id * 4) + 2, // First triangle
+                            (t_id * 4) +  2, (t_id * 4)  + 1, (t_id * 4) + 3  // Second triangle
+                        };
 
+                        circle_indices.AddRange(quadIndices1);
+                        t_id++;
                     }
 
                     // Last index to first index to close the circle
-                    circle_indices.Add(t_id + CIRCLE_VERTEX_COUNT - 1);
-                    circle_indices.Add(t_id);
-                }
+                    int[] quadIndices = new int[]
+                        {
+                            (t_id * 4) + 0, (t_id * 4) + 1, (t_id * 4) + 2, // First triangle
+                            (t_id * 4) + 2, (t_id * 4) + 1, (t_id * 4) + 3  // Second triangle
+                        };
 
-                t_id += CIRCLE_VERTEX_COUNT;
+                    circle_indices.AddRange(quadIndices);
+                    t_id++;
+                }
+                else
+                {
+                    // If not selected, we still need to increment t_id for the circle's vertices
+                    t_id += CIRCLE_VERTEX_COUNT;
+                }
 
             }
             else if (circle.type == 1) // Arc
@@ -573,14 +719,22 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                 {
                     for (int i = 0; i < arcVertexCount - 1; i++)
                     {
-                        circle_indices.Add(t_id + i);
-                        circle_indices.Add(t_id + (i + 1));
+                        int[] quadIndices = new int[]
+                        {
+                            (t_id * 4) +  0, (t_id * 4) +  1, (t_id * 4) + 2, // First triangle
+                            (t_id * 4) +  2, (t_id * 4) +  1, (t_id * 4) + 3  // Second triangle
+                        };
 
+                        circle_indices.AddRange(quadIndices);
+                        t_id++;
                     }
                 }
-
-                t_id += arcVertexCount;
-
+                else
+                {
+                    // If not selected, we still need to increment t_id for the arc's vertices
+                    t_id += (arcVertexCount - 1);
+                }
+           
             }
         }
 

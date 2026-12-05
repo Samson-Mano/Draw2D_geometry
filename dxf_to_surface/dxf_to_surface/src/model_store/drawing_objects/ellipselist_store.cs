@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Diagnostics.Eventing.Reader;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -138,7 +139,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
         private int ellipseCount = 0;
 
-        private const int ELLIPSE_VERTEX_COUNT = 200; // Number of vertices to approximate a circle or arc
+        private const int ELLIPSE_VERTEX_COUNT = 100; // Number of vertices to approximate a circle or arc
 
         // Rendering resources
         private VertexArray _ellipseVAO;
@@ -252,8 +253,8 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         private void InitializeShader()
         {
             // Create Shader
-            _ellipseShader = new Shader(ShaderLibrary.get_vertex_shader(ShaderLibrary.ShaderType.LineShader),
-                ShaderLibrary.get_fragment_shader(ShaderLibrary.ShaderType.LineShader));
+            _ellipseShader = new Shader(ShaderLibrary.get_vertex_shader(ShaderLibrary.ShaderType.Draw3DLineShader),
+                ShaderLibrary.get_fragment_shader(ShaderLibrary.ShaderType.Draw3DLineShader));
         }
 
         private void InitializeBuffers()
@@ -266,6 +267,8 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
             var ellipseLayout = new VertexBufferLayout();
             ellipseLayout.AddFloat(2);  // Ellipse vertex position (x, y)
+            ellipseLayout.AddFloat(2);  // Ellipse line segment texture coordinates (u, v)
+
 
             _ellipseVAO.Add_vertexBuffer(_ellipseVBO, ellipseLayout);
         }
@@ -276,27 +279,32 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             // Set the buffer for index (2 indices per line)
             List<int> ellipselinesegment_indices = new List<int>();
 
-            // Set the line index buffers
-            int t_id = 0;
-            foreach (var ellipse in ellipseMap)
-            {
-                get_ellipse_index_buffer(ellipse.Value, ref ellipselinesegment_indices, ref t_id);
-            }
+            // Define the vertex buffer size for a character
+            List<float> ellipselinesegment_vertices = new List<float>();
+
+
+            get_ellipse_buffers(ref ellipselinesegment_vertices, ref ellipselinesegment_indices);
+
+
+            //// Set the line index buffers
+            //int t_id = 0;
+            //foreach (var ellipse in ellipseMap)
+            //{
+            //    get_ellipse_index_buffer(ellipse.Value, ref ellipselinesegment_indices, ref t_id);
+            //}
 
             // Update the index buffer
             _ellipseIBO.ClearIndexBuffer();
             _ellipseIBO.AppendIndexBuffer(ellipselinesegment_indices.ToArray());
 
 
-            // Define the vertex buffer size for a character
-            List<float> ellipselinesegment_vertices = new List<float>();
 
-            // Set the line vertex buffers
-            foreach (var ellipse in ellipseMap)
-            {
-                // Add vertex buffers
-                get_ellipse_vertex_buffer(ellipse.Value, ref ellipselinesegment_vertices);
-            }
+            //// Set the line vertex buffers
+            //foreach (var ellipse in ellipseMap)
+            //{
+            //    // Add vertex buffers
+            //    get_ellipse_vertex_buffer(ellipse.Value, ref ellipselinesegment_vertices);
+            //}
 
 
             // Update the vertex buffer
@@ -337,6 +345,9 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             this.selectedellipseVertexColor = new Vector4(selectedellipseColor.X, selectedellipseColor.Y, selectedellipseColor.Z,
                 gvariables_static.geom_transparency);
 
+            _ellipseShader.SetVector4("vertexColor", ellipseVertexColor);
+            _ellipseShader.SetVector4("uSelectionColor", selectedellipseVertexColor);
+
         }
 
 
@@ -347,12 +358,11 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             _ellipseVAO.Bind();
             _ellipseIBO.Bind();
 
-            _ellipseShader.SetVector4("lineVertexColor", ellipseVertexColor);
-
-            GL.LineWidth(gvariables_static.LineWidth); // Set the line width
+            // _ellipseShader.SetVector4("lineVertexColor", ellipseVertexColor);
+            _ellipseShader.SetFloat("isSelected", 0.0f);
 
             // Draw the lines
-            GL.DrawElements(PrimitiveType.Lines, _ellipseIBO.BufferCount, DrawElementsType.UnsignedInt, 0);
+            GL.DrawElements(PrimitiveType.Triangles, _ellipseIBO.BufferCount, DrawElementsType.UnsignedInt, 0);
 
             _ellipseShader.UnBind();
             _ellipseVAO.UnBind();
@@ -375,17 +385,337 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             _ellipseVAO.Bind();
             _selectedellipseIBO.Bind();
 
-            _ellipseShader.SetVector4("lineVertexColor", selectedellipseVertexColor);
-
-            GL.LineWidth(gvariables_static.LineWidth + 2.0f); // Set the line width
+            //_ellipseShader.SetVector4("lineVertexColor", selectedellipseVertexColor);
+            _ellipseShader.SetFloat("isSelected", 1.0f);
 
             // Draw the selected ellipses
-            GL.DrawElements(PrimitiveType.Lines, _selectedellipseIBO.BufferCount, DrawElementsType.UnsignedInt, 0);
+            GL.DrawElements(PrimitiveType.Triangles, _selectedellipseIBO.BufferCount, DrawElementsType.UnsignedInt, 0);
 
             _ellipseShader.UnBind();
             _ellipseVAO.UnBind();
             _selectedellipseIBO.UnBind();
         }
+
+
+        private void get_ellipse_buffers(ref List<float> ellipse_vertices, ref List<int> ellipse_indices)
+        {
+            int t_id = 0;
+            double x_loc = 0.0, y_loc = 0.0;
+
+            foreach (ellipse_store ellipse in ellipseMap.Values)
+            {
+
+                if (ellipse.type == 0) // Full ellipse
+                {
+                    // Create the rotation matrix for the ellipse
+                    double cosTheta = Math.Cos(ellipse.ellipseRotationAngle);
+                    double sinTheta = Math.Sin(ellipse.ellipseRotationAngle);
+
+                    double angle_step_rad = (2.0 * Math.PI) / (double)ELLIPSE_VERTEX_COUNT;
+                    double angle_rad = (ELLIPSE_VERTEX_COUNT - 1) * angle_step_rad;
+
+                    x_loc = (float)(ellipse.ellipseCenterPt.X +
+                            ellipse.ellipseMajorAxis * Math.Cos(angle_rad) * cosTheta - ellipse.ellipseMinorAxis * Math.Sin(angle_rad) * sinTheta);
+                    y_loc = (float)(ellipse.ellipseCenterPt.Y +
+                            ellipse.ellipseMajorAxis * Math.Cos(angle_rad) * sinTheta + ellipse.ellipseMinorAxis * Math.Sin(angle_rad) * cosTheta);
+
+                    // Calculate the previous start point for the first segment
+                    Vector2 prevstartPt = new Vector2((float)x_loc, (float)y_loc);
+
+                    x_loc = (float)(ellipse.ellipseCenterPt.X + ellipse.ellipseMajorAxis * cosTheta);
+                    y_loc = (float)(ellipse.ellipseCenterPt.Y + ellipse.ellipseMajorAxis * sinTheta);
+
+
+                    Vector2 startPt = new Vector2((float)x_loc, (float)y_loc);
+
+                    for (int i = 1; i < ELLIPSE_VERTEX_COUNT + 1; i++)
+                    {
+
+                        int i_step = i % ELLIPSE_VERTEX_COUNT; // Wrap around to 0 after reaching ELLIPSE_VERTEX_COUNT
+                        angle_rad = (2.0 * Math.PI * i_step) / (double)ELLIPSE_VERTEX_COUNT;
+
+                        x_loc = (float)(ellipse.ellipseCenterPt.X +
+                                ellipse.ellipseMajorAxis * Math.Cos(angle_rad) * cosTheta - ellipse.ellipseMinorAxis * Math.Sin(angle_rad) * sinTheta);
+                        y_loc = (float)(ellipse.ellipseCenterPt.Y +
+                                ellipse.ellipseMajorAxis * Math.Cos(angle_rad) * sinTheta + ellipse.ellipseMinorAxis * Math.Sin(angle_rad) * cosTheta);
+
+                        Vector2 endPt = new Vector2((float)x_loc, (float)y_loc);
+
+                        int i_step_next = (i + 1) % ELLIPSE_VERTEX_COUNT; // Wrap around to 0 after reaching ELLIPSE_VERTEX_COUNT
+                        angle_rad = (2.0 * Math.PI * i_step_next) / (double)ELLIPSE_VERTEX_COUNT;
+
+                        x_loc = (float)(ellipse.ellipseCenterPt.X +
+                                ellipse.ellipseMajorAxis * Math.Cos(angle_rad) * cosTheta - ellipse.ellipseMinorAxis * Math.Sin(angle_rad) * sinTheta);
+                        y_loc = (float)(ellipse.ellipseCenterPt.Y +
+                                ellipse.ellipseMajorAxis * Math.Cos(angle_rad) * sinTheta + ellipse.ellipseMinorAxis * Math.Sin(angle_rad) * cosTheta);
+
+                        Vector2 nextendPt = new Vector2((float)x_loc, (float)y_loc);
+
+                        // 1. Compute the direction vector of the line segment
+                        Vector2 directionprev = startPt - prevstartPt;
+                        Vector2 direction = endPt - startPt;
+                        Vector2 directionnext = nextendPt - endPt;
+
+                        Vector2 resultantDir_startPt = directionprev + direction;
+                        Vector2 resultantDir_endPt = direction + directionnext;
+
+                        Vector2 normalizedDir_startPt = resultantDir_startPt.Normalized();
+                        Vector2 normalizedDir_endPt = resultantDir_endPt.Normalized();
+
+                        // 2. Compute the perpendicular vector (normal) to the direction
+                        Vector2 perpendicular_startPt = new Vector2(-normalizedDir_startPt.Y, normalizedDir_startPt.X);
+                        Vector2 perpendicular_endPt = new Vector2(-normalizedDir_endPt.Y, normalizedDir_endPt.X);
+
+                        // 3. Offset the start and end points by half the line width in the direction of the perpendicular vector
+                        Vector2 startoffset = perpendicular_startPt * (gvariables_static.LineThickness * 0.5f);
+                        Vector2 endoffset = perpendicular_endPt * (gvariables_static.LineThickness * 0.5f);
+
+                        // 4. Generate te 4 corner points of the quad representing the line segment
+                        Vector2 tl = startPt + startoffset; // Top-left
+                        Vector2 bl = startPt - startoffset; // Bottom-left
+                        Vector2 tr = endPt + endoffset;   // Top-right
+                        Vector2 br = endPt - endoffset;   // Bottom-right
+
+                        // 5. Add the vertices to the list
+                        float[] quadVertices = new float[]
+                        {
+                            tl.X, tl.Y, 0.0f, 1.0f, // Top-left
+                            bl.X, bl.Y, 0.0f, -1.0f, // Bottom-left
+                            tr.X, tr.Y, 1.0f, 1.0f, // Top-right
+                            br.X, br.Y, 1.0f, -1.0f // Bottom-right 
+                        };
+
+
+                        ellipse_vertices.AddRange(quadVertices);
+
+                        // 6. Add the indices for the quad (two triangles)
+                        int[] quadIndices = new int[]
+                        {
+                            (t_id * 4) + 0, (t_id * 4) + 1, (t_id * 4) + 2, // First triangle
+                            (t_id * 4) + 2, (t_id * 4) + 1, (t_id * 4) + 3  // Second triangle
+                        };
+
+                        ellipse_indices.AddRange(quadIndices);
+
+                        t_id++;
+
+                        // Update the previous start point for the next segment
+                        prevstartPt = startPt;
+                        startPt = endPt;
+                    }
+
+                }
+                else if (ellipse.type == 1) // Elliptical arc
+                {
+
+                    // Create the rotation matrix for the ellipse
+                    double cosTheta = Math.Cos(ellipse.ellipseRotationAngle);
+                    double sinTheta = Math.Sin(ellipse.ellipseRotationAngle);
+
+
+                    double startAngleRad = ellipse.startParameter;
+                    double endAngleRad = ellipse.endParameter;
+
+                    // DXF arcs sweep counter-clockwise from start to end
+                    double sweep = endAngleRad - startAngleRad;
+
+                    // Wrap into (0, 2π]
+                    sweep = sweep % (2.0 * Math.PI);
+                    if (sweep <= 0.0)
+                    {
+                        sweep += 2.0 * Math.PI;
+                    }
+
+
+                    // Vertex count proportional to sweep, with a minimum of 2 so the loop is valid
+                    int arcVertexCount = Math.Max(2, (int)Math.Ceiling(ELLIPSE_VERTEX_COUNT * (sweep / (2.0 * Math.PI))));
+
+                    //________________________________________________________________________________________________________________
+
+
+                    double angle_step_rad = (double)(sweep) / (double)(arcVertexCount - 1);
+                    double angle_at_i = startAngleRad - angle_step_rad;
+
+
+                    x_loc = (float)(ellipse.ellipseCenterPt.X +
+                               ellipse.ellipseMajorAxis * Math.Cos(angle_at_i) * cosTheta - ellipse.ellipseMinorAxis * Math.Sin(angle_at_i) * sinTheta);
+                    y_loc = (float)(ellipse.ellipseCenterPt.Y +
+                            ellipse.ellipseMajorAxis * Math.Cos(angle_at_i) * sinTheta + ellipse.ellipseMinorAxis * Math.Sin(angle_at_i) * cosTheta);
+
+
+                    // Calculate the previous start point for the first segment
+                    Vector2 prevstartPt = new Vector2((float)x_loc, (float)y_loc);
+
+                    angle_at_i = startAngleRad;
+
+
+                    x_loc = (float)(ellipse.ellipseCenterPt.X +
+                               ellipse.ellipseMajorAxis * Math.Cos(angle_at_i) * cosTheta - ellipse.ellipseMinorAxis * Math.Sin(angle_at_i) * sinTheta);
+                    y_loc = (float)(ellipse.ellipseCenterPt.Y +
+                            ellipse.ellipseMajorAxis * Math.Cos(angle_at_i) * sinTheta + ellipse.ellipseMinorAxis * Math.Sin(angle_at_i) * cosTheta);
+
+
+                    Vector2 startPt = new Vector2((float)x_loc, (float)y_loc);
+
+                    for (int i = 0; i < arcVertexCount - 1; i++)
+                    {
+
+                        double t = (double)(i + 1) / (double)(arcVertexCount - 1);
+                        angle_at_i = startAngleRad + t * sweep;
+
+
+                        x_loc = (float)(ellipse.ellipseCenterPt.X +
+                                   ellipse.ellipseMajorAxis * Math.Cos(angle_at_i) * cosTheta - ellipse.ellipseMinorAxis * Math.Sin(angle_at_i) * sinTheta);
+                        y_loc = (float)(ellipse.ellipseCenterPt.Y +
+                                ellipse.ellipseMajorAxis * Math.Cos(angle_at_i) * sinTheta + ellipse.ellipseMinorAxis * Math.Sin(angle_at_i) * cosTheta);
+
+
+                        Vector2 endPt = new Vector2((float)x_loc, (float)y_loc);
+
+
+                        t = (double)(i + 2) / (double)(arcVertexCount - 1);
+                        angle_at_i = startAngleRad + t * sweep;
+
+
+                        x_loc = (float)(ellipse.ellipseCenterPt.X +
+                                   ellipse.ellipseMajorAxis * Math.Cos(angle_at_i) * cosTheta - ellipse.ellipseMinorAxis * Math.Sin(angle_at_i) * sinTheta);
+                        y_loc = (float)(ellipse.ellipseCenterPt.Y +
+                                ellipse.ellipseMajorAxis * Math.Cos(angle_at_i) * sinTheta + ellipse.ellipseMinorAxis * Math.Sin(angle_at_i) * cosTheta);
+
+
+                        Vector2 nextendPt = new Vector2((float)x_loc, (float)y_loc);
+
+
+                        // 1. Compute the direction vector of the line segment
+                        Vector2 directionprev = startPt - prevstartPt;
+                        Vector2 direction = endPt - startPt;
+                        Vector2 directionnext = nextendPt - endPt;
+
+                        Vector2 resultantDir_startPt = directionprev + direction;
+                        Vector2 resultantDir_endPt = direction + directionnext;
+
+                        Vector2 normalizedDir_startPt = resultantDir_startPt.Normalized();
+                        Vector2 normalizedDir_endPt = resultantDir_endPt.Normalized();
+
+                        // 2. Compute the perpendicular vector (normal) to the direction
+                        Vector2 perpendicular_startPt = new Vector2(-normalizedDir_startPt.Y, normalizedDir_startPt.X);
+                        Vector2 perpendicular_endPt = new Vector2(-normalizedDir_endPt.Y, normalizedDir_endPt.X);
+
+                        // 3. Offset the start and end points by half the line width in the direction of the perpendicular vector
+                        Vector2 startoffset = perpendicular_startPt * (gvariables_static.LineThickness * 0.5f);
+                        Vector2 endoffset = perpendicular_endPt * (gvariables_static.LineThickness * 0.5f);
+
+                        // 4. Generate te 4 corner points of the quad representing the line segment
+                        Vector2 tl = startPt + startoffset; // Top-left
+                        Vector2 bl = startPt - startoffset; // Bottom-left
+                        Vector2 tr = endPt + endoffset;   // Top-right
+                        Vector2 br = endPt - endoffset;   // Bottom-right
+
+                        // 5. Add the vertices to the list
+                        float[] quadVertices = new float[]
+                        {
+                            tl.X, tl.Y, 0.0f, 1.0f, // Top-left
+                            bl.X, bl.Y, 0.0f, -1.0f, // Bottom-left
+                            tr.X, tr.Y, 1.0f, 1.0f, // Top-right
+                            br.X, br.Y, 1.0f, -1.0f // Bottom-right 
+                        };
+
+
+                        ellipse_vertices.AddRange(quadVertices);
+
+                        // 6. Add the indices for the quad (two triangles)
+                        int[] quadIndices = new int[]
+                        {
+                            (t_id * 4) + 0, (t_id * 4) + 1, (t_id * 4) + 2, // First triangle
+                            (t_id * 4) + 2, (t_id * 4) + 1, (t_id * 4) + 3  // Second triangle
+                        };
+
+                        ellipse_indices.AddRange(quadIndices);
+
+                        t_id++;
+
+                        // Update the previous start point for the next segment
+                        prevstartPt = startPt;
+                        startPt = endPt;
+                    }
+
+
+                }
+
+            }
+
+        }
+
+
+
+        private void get_ellipse_vertices(ellipse_store ellipse, ref List<Vector2> ellipse_vertices)
+        {
+            if (ellipse.type == 0) // Full Ellipse
+            {
+                // Create the rotation matrix for the ellipse
+                double cosTheta = Math.Cos(ellipse.ellipseRotationAngle);
+                double sinTheta = Math.Sin(ellipse.ellipseRotationAngle);
+
+
+                for (int i = 0; i < ELLIPSE_VERTEX_COUNT; i++)
+                {
+
+                    double angle = (2.0 * Math.PI * i) / (double)ELLIPSE_VERTEX_COUNT;
+
+                    float x = (float)(ellipse.ellipseCenterPt.X +
+                        ellipse.ellipseMajorAxis * Math.Cos(angle) * cosTheta - ellipse.ellipseMinorAxis * Math.Sin(angle) * sinTheta);
+
+                    float y = (float)(ellipse.ellipseCenterPt.Y +
+                        ellipse.ellipseMajorAxis * Math.Cos(angle) * sinTheta + ellipse.ellipseMinorAxis * Math.Sin(angle) * cosTheta);
+
+
+                    ellipse_vertices.Add(new Vector2(x, y));
+
+                }
+            }
+            else if (ellipse.type == 1) // Elliptical Arc
+            {
+
+                // Create the rotation matrix for the ellipse
+                double cosTheta = Math.Cos(ellipse.ellipseRotationAngle);
+                double sinTheta = Math.Sin(ellipse.ellipseRotationAngle);
+
+
+                double startAngleRad = ellipse.startParameter;
+                double endAngleRad = ellipse.endParameter;
+
+                // DXF arcs sweep counter-clockwise from start to end
+                double sweep = endAngleRad - startAngleRad;
+
+                // Wrap into (0, 2π]
+                sweep = sweep % (2.0 * Math.PI);
+                if (sweep <= 0.0)
+                {
+                    sweep += 2.0 * Math.PI;
+                }
+
+
+                // Vertex count proportional to sweep, with a minimum of 2 so the loop is valid
+                int arcVertexCount = Math.Max(2, (int)Math.Ceiling(ELLIPSE_VERTEX_COUNT * (sweep / (2.0 * Math.PI))));
+
+
+                for (int i = 0; i < arcVertexCount; i++)
+                {
+                    double t = (double)i / (double)(arcVertexCount - 1);
+                    double angle = startAngleRad + t * sweep;
+
+                    float x = (float)(ellipse.ellipseCenterPt.X +
+                    ellipse.ellipseMajorAxis * Math.Cos(angle) * cosTheta - ellipse.ellipseMinorAxis * Math.Sin(angle) * sinTheta);
+
+                    float y = (float)(ellipse.ellipseCenterPt.Y +
+                        ellipse.ellipseMajorAxis * Math.Cos(angle) * sinTheta + ellipse.ellipseMinorAxis * Math.Sin(angle) * cosTheta);
+
+                    ellipse_vertices.Add(new Vector2(x, y));
+                }
+            }
+
+        }
+
 
 
 
@@ -514,17 +844,12 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
         public void getModelScalingPoints(ref List<Vector2> scalingPoints)
         {
-            List<float> ellipse_vertices = new List<float>();
 
             foreach (var ellipse in ellipseMap.Values)
             {
-                get_ellipse_vertex_buffer(ellipse, ref ellipse_vertices);
+                get_ellipse_vertices(ellipse, ref scalingPoints);
             }
 
-            for (int i = 0; i < ellipse_vertices.Count; i += 2)
-            {
-                scalingPoints.Add(new Vector2(ellipse_vertices[i], ellipse_vertices[i + 1]));
-            }
         }
 
 
@@ -540,17 +865,17 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
             foreach (var ellipse in ellipseMap.Values)
             {
-                List<float> ellipse_vertices = new List<float>();
-                get_ellipse_vertex_buffer(ellipse, ref ellipse_vertices);
+                List<Vector2> ellipse_vertices = new List<Vector2>();
+                get_ellipse_vertices(ellipse, ref ellipse_vertices);
 
 
                 // Convert float vertices to Vector2 points
-                Vector2 StartPt = new Vector2(ellipse_vertices[0], ellipse_vertices[1]);
+                Vector2 StartPt = ellipse_vertices[0];
 
                 bool isEllipseSelected = false;
-                for (int i = 2; i < ellipse_vertices.Count; i += 2)
+                for (int i = 1; i < ellipse_vertices.Count; i++)
                 {
-                    Vector2 EndPt = new Vector2(ellipse_vertices[i], ellipse_vertices[i + 1]);
+                    Vector2 EndPt = ellipse_vertices[i];
 
                     if (gvariables_static.is_RectangleSelection)
                     {
@@ -624,17 +949,31 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                 {
                     for (int i = 0; i < ELLIPSE_VERTEX_COUNT - 1; i++)
                     {
-                        ellipse_indices.Add(t_id + i);
-                        ellipse_indices.Add(t_id + (i + 1));
+                        int[] quadIndices1 = new int[]
+                        {
+                            (t_id * 4) +  0, (t_id * 4)  + 1, (t_id * 4) + 2, // First triangle
+                            (t_id * 4) +  2, (t_id * 4)  + 1, (t_id * 4) + 3  // Second triangle
+                        };
 
+                        ellipse_indices.AddRange(quadIndices1);
+                        t_id++;
                     }
 
                     // Last index to first index to close the ellipse
-                    ellipse_indices.Add(t_id + ELLIPSE_VERTEX_COUNT - 1);
-                    ellipse_indices.Add(t_id);
-                }
+                    int[] quadIndices = new int[]
+                        {
+                            (t_id * 4) + 0, (t_id * 4) + 1, (t_id * 4) + 2, // First triangle
+                            (t_id * 4) + 2, (t_id * 4) + 1, (t_id * 4) + 3  // Second triangle
+                        };
 
-                t_id += ELLIPSE_VERTEX_COUNT;
+                    ellipse_indices.AddRange(quadIndices);
+                    t_id++;
+                }
+                else
+                {
+                    // If not selected, we still need to increment t_id for the ellipse's vertices
+                    t_id += ELLIPSE_VERTEX_COUNT;
+                }
 
             }
             else if (ellipse.type == 1) // Elliptical Arc
@@ -658,16 +997,24 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
                 if (isSelected == true)
                 {
-
                     for (int i = 0; i < arcVertexCount - 1; i++)
                     {
-                        ellipse_indices.Add(t_id + i);
-                        ellipse_indices.Add(t_id + (i + 1));
+                        int[] quadIndices = new int[]
+                        {
+                            (t_id * 4) +  0, (t_id * 4) +  1, (t_id * 4) + 2, // First triangle
+                            (t_id * 4) +  2, (t_id * 4) +  1, (t_id * 4) + 3  // Second triangle
+                        };
 
+                        ellipse_indices.AddRange(quadIndices);
+                        t_id++;
                     }
                 }
+                else
+                {
+                    // If not selected, we still need to increment t_id for the arc's vertices
+                    t_id += (arcVertexCount - 1);
+                }
 
-                t_id += arcVertexCount;
 
             }
         }
