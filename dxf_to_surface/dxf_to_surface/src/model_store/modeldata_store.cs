@@ -42,7 +42,8 @@ namespace dxf_to_surface.src.model_store
         // To control the drawing events
         public drawing_events graphic_events_control { get; private set; }
 
-        // Update of mesh properties
+        // Update of drawing properties
+        public bool isNodeConstraintUpdateInProgress = false;
         public bool isEdgeConstraintUpdateInProgress = false;
         public bool isSurfaceConstraintUpdateInProgress = false;
         
@@ -134,6 +135,8 @@ namespace dxf_to_surface.src.model_store
             gvariables_static.geom_size = this.geom_bounds.Length;
 
 
+            drawing_data.update_labels(gvariables_static.geom_size);
+
             //fe_data.set_meshdrawing_data();
 
             //// Initialize contour bar data
@@ -164,7 +167,8 @@ namespace dxf_to_surface.src.model_store
 
             drawing_data.paint_drawing_data();
 
-            if (isEdgeConstraintUpdateInProgress == true || isSurfaceConstraintUpdateInProgress == true)
+            if (isEdgeConstraintUpdateInProgress == true || isSurfaceConstraintUpdateInProgress == true 
+                || isNodeConstraintUpdateInProgress == true)
             {
                 if (gvariables_static.is_RectangleSelection == true)
                 {
@@ -213,6 +217,13 @@ namespace dxf_to_surface.src.model_store
                 // Select the surfaces for surface constraint update
                 drawing_data.select_surfaces(o_pt, c_pt, isRightButton, graphic_events_control);
             }
+
+            if(isNodeConstraintUpdateInProgress == true)
+            {
+                // Select the nodes for node constraint update
+                drawing_data.select_nodes(o_pt, c_pt, isRightButton, graphic_events_control);
+            }
+
 
 
             //if (isMaterialUpdateInProgress == true)

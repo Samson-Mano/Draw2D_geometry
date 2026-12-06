@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using System.Windows.Forms;
 
 namespace dxf_to_surface.src.model_store.drawing_objects
 {
@@ -16,6 +17,8 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         public circlelist_store circle_data; // { get; }
         public ellipselist_store ellipse_data; // { get; }
         public splinelist_store spline_data; // { get; }
+
+        public nodelist_store node_data; // { get; }
 
         // public HashSet<int> selected_edge_ids { get; } = new HashSet<int>();
 
@@ -28,6 +31,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             circle_data = new circlelist_store();
             ellipse_data = new ellipselist_store();
             spline_data = new splinelist_store();
+            node_data = new nodelist_store();
 
         }
 
@@ -37,6 +41,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             circle_data.paint_circles();
             ellipse_data.paint_ellipses();
             spline_data.paint_splines();
+            node_data.paint_nodes();
 
         }
 
@@ -48,6 +53,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             circle_data.update_openTK_uniforms(graphic_events_control);
             ellipse_data.update_openTK_uniforms(graphic_events_control);
             spline_data.update_openTK_uniforms(graphic_events_control);
+            node_data.update_openTK_uniforms(graphic_events_control);
 
         }
 
@@ -57,6 +63,8 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             circle_data.clear_circles();
             ellipse_data.clear_ellipses();
             spline_data.clear_splines();
+            node_data.clear_nodes();
+
         }
 
 
@@ -64,14 +72,77 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         public void create_regions()
         {
 
-            // // Perform intersection and splitting for lines, circles, and ellipses
-            // IntersectionSplitting.Intersection_and_Splitting(ref line_data, ref circle_data, ref ellipse_data);
+            // Perform intersection and splitting for lines, circles, and ellipses
+            IntersectionSplitting.Intersection_and_Splitting(ref line_data, ref circle_data, ref ellipse_data, ref spline_data);
 
-            planargraph_store planargraph = new planargraph_store(line_data, circle_data, ellipse_data, spline_data);
+            line_data.UpdateBuffers();
+            circle_data.UpdateBuffers();
 
 
+            create_node_data();
+
+            // planargraph_store planargraph = new planargraph_store(line_data, circle_data, ellipse_data, spline_data);
 
 
+        }
+        
+
+
+        private void create_node_data()
+        {
+            // Create node data from line, circle, ellipse, and spline data
+
+            node_data.clear_nodes();
+
+            // Line end points
+            foreach (line_store line in line_data.lineMap.Values)
+            {
+                node_data.add_node(line.lineStartPt);
+                node_data.add_node(line.lineEndPt);
+            }
+            
+
+            // Circular arc end points
+            foreach (circle_store circle in circle_data.circleMap.Values)
+            {
+                if (circle.type == 1)
+                {
+                    // Circular arc
+                    node_data.add_node(circle.arcStartPt);
+                    node_data.add_node(circle.arcEndPt);
+                }
+            }
+
+
+            // Elliptical arc end points
+            foreach (ellipse_store ellipse in ellipse_data.ellipseMap.Values)
+            {
+                if (ellipse.type == 1)
+                {
+                    // Elliptical arc
+                    node_data.add_node(ellipse.arcStartPt);
+                    node_data.add_node(ellipse.arcEndPt);
+                }
+            }
+
+
+            // Spline end points
+            foreach (spline_store spline in spline_data.splineMap.Values)
+            {
+                node_data.add_node(spline.splinestartPt);
+                node_data.add_node(spline.splineendPt);
+            }
+
+            // Update the vertex buffer and index buffer for node data
+            node_data.UpdateBuffers();
+
+
+        }
+
+
+        public void update_labels(float geom_size)
+        {
+            node_data.update_labels(geom_size);
         }
 
 
@@ -101,6 +172,26 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
         }
 
+        public void select_nodes(Vector2 corner_pt1, Vector2 corner_pt2, bool isRightButton, drawing_events graphic_events_control)
+        {
+            // Select the nodes for node constraint update
+            List<int> selected_node_ids = new List<int>();
+
+            // Pre-compute MVP matrix
+            Matrix4 mvp = graphic_events_control.projectionMatrix *
+                          graphic_events_control.viewMatrix *
+                          graphic_events_control.modelMatrix;
+
+
+            Matrix4 invMVP = Matrix4.Invert(mvp);
+
+            // Transform rectangle corners from screen space to model space
+            Vector2 modelCorner1 = TransformToModelSpace(corner_pt1, invMVP);
+            Vector2 modelCorner2 = TransformToModelSpace(corner_pt2, invMVP);
+
+            this.node_data.add_selected_nodes(modelCorner1, modelCorner2, isRightButton);
+        }
+
 
         public void clear_selected_edges()
         {
@@ -111,6 +202,10 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
         }
 
+        public void clear_selected_nodes()
+        {
+            this.node_data.clear_selected_nodes();
+        }
 
 
         public void select_surfaces(Vector2 corner_pt1, Vector2 corner_pt2, bool isRightButton, drawing_events graphic_events_control)

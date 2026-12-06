@@ -35,6 +35,8 @@ namespace dxf_to_surface
         private edgeconstraint_frm edgeconstraint_Form;
         private surfaceconstraint_frm surfaceconstraint_Form;
 
+        private nodeconstraint_frm nodeconstraint_Form;
+
 
         public main_frm()
         {
@@ -208,6 +210,13 @@ namespace dxf_to_surface
             }
 
 
+            // Update the Node Constraint Form data
+            if (modeldata.isNodeConstraintUpdateInProgress == true)
+            {
+                nodeconstraint_Form.update_dataGridView();
+                nodeconstraint_Form.update_selected_node_list();
+            }
+
 
             //// Update the Material Property Form data
             //if (modeldata.isMaterialUpdateInProgress == true)
@@ -356,6 +365,52 @@ namespace dxf_to_surface
 
         }
 
+
+        private void nodeConstraintToolStripMenuItem_Click(object sender, EventArgs e)
+        {
+            if (modeldata.IsModelSet == false)
+                return;
+
+
+            // Check if nodeconstraint_Form is null or disposed
+            if (nodeconstraint_Form == null || nodeconstraint_Form.IsDisposed)
+            {
+                nodeconstraint_Form = new nodeconstraint_frm(ref modeldata);
+
+                // Make it behave like a tool window
+                nodeconstraint_Form.FormBorderStyle = FormBorderStyle.SizableToolWindow;
+                nodeconstraint_Form.ShowInTaskbar = false;
+                nodeconstraint_Form.TopLevel = true;
+                nodeconstraint_Form.Owner = this;
+
+
+                // Set the start position to manual so we can control placement
+                nodeconstraint_Form.StartPosition = FormStartPosition.Manual;
+
+                // Center the form on the parent
+                CenterFormOnParent(nodeconstraint_Form);
+            }
+
+            // Turn on Flag Node Constraint update form is open
+            modeldata.isNodeConstraintUpdateInProgress = true;
+            modeldata.drawing_data.clear_selected_nodes();
+
+            // Show the form
+            if (!nodeconstraint_Form.Visible)
+            {
+                nodeconstraint_Form.update_dataGridView();
+                nodeconstraint_Form.update_selected_node_list();
+                nodeconstraint_Form.Show(this);
+            }
+
+            nodeconstraint_Form.BringToFront();
+
+            glControl_main_panel.Invalidate();
+
+
+        }
+
+
         private void edgeConstraintToolStripMenuItem_Click(object sender, EventArgs e)
         {
             if (modeldata.IsModelSet == false)
@@ -493,8 +548,9 @@ namespace dxf_to_surface
             glControl_main_panel.Invalidate();
         }
 
+
         #endregion
 
-
+ 
     }
 }

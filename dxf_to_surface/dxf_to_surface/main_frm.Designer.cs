@@ -36,10 +36,11 @@
             this.importDXFFromLibreCADToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.exportFDMSurfaceToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.exitToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
-            this.glControl_main_panel = new OpenTK.GLControl();
             this.constraintToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.edgeConstraintToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.surfaceConstraintToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            this.glControl_main_panel = new OpenTK.GLControl();
+            this.nodeConstraintToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.statusStrip1.SuspendLayout();
             this.menuStrip1.SuspendLayout();
             this.SuspendLayout();
@@ -105,6 +106,30 @@
             this.exitToolStripMenuItem.Text = "Exit";
             this.exitToolStripMenuItem.Click += new System.EventHandler(this.exitToolStripMenuItem_Click);
             // 
+            // constraintToolStripMenuItem
+            // 
+            this.constraintToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
+            this.nodeConstraintToolStripMenuItem,
+            this.edgeConstraintToolStripMenuItem,
+            this.surfaceConstraintToolStripMenuItem});
+            this.constraintToolStripMenuItem.Name = "constraintToolStripMenuItem";
+            this.constraintToolStripMenuItem.Size = new System.Drawing.Size(90, 24);
+            this.constraintToolStripMenuItem.Text = "Constraint";
+            // 
+            // edgeConstraintToolStripMenuItem
+            // 
+            this.edgeConstraintToolStripMenuItem.Name = "edgeConstraintToolStripMenuItem";
+            this.edgeConstraintToolStripMenuItem.Size = new System.Drawing.Size(224, 26);
+            this.edgeConstraintToolStripMenuItem.Text = "Edge Constraint";
+            this.edgeConstraintToolStripMenuItem.Click += new System.EventHandler(this.edgeConstraintToolStripMenuItem_Click);
+            // 
+            // surfaceConstraintToolStripMenuItem
+            // 
+            this.surfaceConstraintToolStripMenuItem.Name = "surfaceConstraintToolStripMenuItem";
+            this.surfaceConstraintToolStripMenuItem.Size = new System.Drawing.Size(224, 26);
+            this.surfaceConstraintToolStripMenuItem.Text = "Surface Constraint";
+            this.surfaceConstraintToolStripMenuItem.Click += new System.EventHandler(this.surfaceConstraintToolStripMenuItem_Click);
+            // 
             // glControl_main_panel
             // 
             this.glControl_main_panel.BackColor = System.Drawing.Color.Black;
@@ -125,28 +150,12 @@
             this.glControl_main_panel.MouseUp += new System.Windows.Forms.MouseEventHandler(this.glControl_main_panel_MouseUp);
             this.glControl_main_panel.MouseWheel += new System.Windows.Forms.MouseEventHandler(this.glControl_main_panel_MouseWheel);
             // 
-            // constraintToolStripMenuItem
+            // nodeConstraintToolStripMenuItem
             // 
-            this.constraintToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
-            this.edgeConstraintToolStripMenuItem,
-            this.surfaceConstraintToolStripMenuItem});
-            this.constraintToolStripMenuItem.Name = "constraintToolStripMenuItem";
-            this.constraintToolStripMenuItem.Size = new System.Drawing.Size(90, 24);
-            this.constraintToolStripMenuItem.Text = "Constraint";
-            // 
-            // edgeConstraintToolStripMenuItem
-            // 
-            this.edgeConstraintToolStripMenuItem.Name = "edgeConstraintToolStripMenuItem";
-            this.edgeConstraintToolStripMenuItem.Size = new System.Drawing.Size(224, 26);
-            this.edgeConstraintToolStripMenuItem.Text = "Edge Constraint";
-            this.edgeConstraintToolStripMenuItem.Click += new System.EventHandler(this.edgeConstraintToolStripMenuItem_Click);
-            // 
-            // surfaceConstraintToolStripMenuItem
-            // 
-            this.surfaceConstraintToolStripMenuItem.Name = "surfaceConstraintToolStripMenuItem";
-            this.surfaceConstraintToolStripMenuItem.Size = new System.Drawing.Size(224, 26);
-            this.surfaceConstraintToolStripMenuItem.Text = "Surface Constraint";
-            this.surfaceConstraintToolStripMenuItem.Click += new System.EventHandler(this.surfaceConstraintToolStripMenuItem_Click);
+            this.nodeConstraintToolStripMenuItem.Name = "nodeConstraintToolStripMenuItem";
+            this.nodeConstraintToolStripMenuItem.Size = new System.Drawing.Size(224, 26);
+            this.nodeConstraintToolStripMenuItem.Text = "Node Constraint";
+            this.nodeConstraintToolStripMenuItem.Click += new System.EventHandler(this.nodeConstraintToolStripMenuItem_Click);
             // 
             // main_frm
             // 
@@ -183,6 +192,7 @@
         private System.Windows.Forms.ToolStripMenuItem constraintToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem edgeConstraintToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem surfaceConstraintToolStripMenuItem;
+        private System.Windows.Forms.ToolStripMenuItem nodeConstraintToolStripMenuItem;
     }
 }
 

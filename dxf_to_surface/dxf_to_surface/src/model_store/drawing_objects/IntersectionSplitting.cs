@@ -14,6 +14,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
     {
 
 
+
         public static void Intersection_and_Splitting(ref linelist_store line_data,
             ref circlelist_store circle_data, ref ellipselist_store ellipse_data,
             ref splinelist_store spline_data)
@@ -26,15 +27,15 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             // Hierarchy 1: Line-Line, Line-Circle, Line-Ellipse
             Line_Line_Intersection_and_Splitting(ref line_data);
             Line_Circle_Intersection_and_Splitting(ref line_data, ref circle_data);
-            Line_Ellipse_Intersection_and_Splitting(ref line_data, ref ellipse_data);
-            Line_Spline_Intersection_and_Splitting(ref line_data, ref spline_data);
+            // Line_Ellipse_Intersection_and_Splitting(ref line_data, ref ellipse_data);
+            // Line_Spline_Intersection_and_Splitting(ref line_data, ref spline_data);
 
             // Hierarchy 2: Circle-Circle, Circle-Ellipse
-            Circle_Circle_Intersection_and_Splitting(ref circle_data);
-            Circle_Ellipse_Intersection_and_Splitting(ref circle_data, ref ellipse_data);
+            // Circle_Circle_Intersection_and_Splitting(ref circle_data);
+            // Circle_Ellipse_Intersection_and_Splitting(ref circle_data, ref ellipse_data);
 
             // Hierarchy 3: Ellipse-Ellipse
-            Ellipse_Ellipse_Intersection_and_Splitting(ref ellipse_data);
+            // Ellipse_Ellipse_Intersection_and_Splitting(ref ellipse_data);
 
         }
 
@@ -92,9 +93,19 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
                     for (int k = 0; k < t1.Count; k++)
                     {
+
+                        (double t1, double t2, Vector2 point) hit =  (t1[k], t2[k], pts[k]);
+
                         // For line1, tSelf = t1[k]; for line2, tSelf = t2[k].
-                        line_intersections[line1.line_id].Add((t1[k], t2[k], pts[k]));
-                        line_intersections[line2.line_id].Add((t2[k], t1[k], pts[k]));
+                        if (Math.Abs(hit.t1) > 1e-6 && Math.Abs(hit.t1 - 1.0) > 1e-6)
+                        {
+                            line_intersections[line1.line_id].Add(hit);
+                        }
+
+                        if (Math.Abs(hit.t2) > 1e-6 && Math.Abs(hit.t2 - 1.0) > 1e-6)
+                        {
+                            line_intersections[line2.line_id].Add(hit);
+                        }
                     }
                 }
             }
@@ -108,10 +119,14 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                 int lineId = kvp.Key;
                 List<(double tSelf, double tOther, Vector2 point)> line_intersection_data = kvp.Value;
 
+                // Skip processing if there are no intersections for this line
+                if (line_intersection_data.Count == 0) continue;
+
+
                 line_intersection_data.Sort((a, b) => a.tSelf.CompareTo(b.tSelf));
 
                 // Dedupe near-duplicate tLine within PT_TOL-equivalent in t space.
-                line_intersection_data = DedupeByKey(line_intersection_data, h => h.tParam1, tol: 1e-9);
+                line_intersection_data = DedupeByKey(line_intersection_data, h => h.tParam1, tol: 1e-6);
 
                 // Get the original line
                 line_store originalLine = line_data.lineMap[lineId];
@@ -137,8 +152,15 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             }
 
             // Remove the original lines that were split (one removal per line).
-            foreach (int lineId in line_intersections.Keys)
-                line_data.remove_line(lineId);
+            foreach (var kvp in line_intersections)
+            {
+                if (kvp.Value.Count > 0)
+                {
+                    int lineId = kvp.Key;
+                    line_data.remove_line(lineId);
+                }
+            }
+                
 
             // Re-add pieces with fresh ids.
             HashSet<int> line_id_list = new HashSet<int>(line_data.lineMap.Keys);
@@ -199,9 +221,16 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                         (double tLine, double tCircle, Vector2 point) hit =
                             (line_intersection_param_t[k], circle_intersection_param_t[k], intersection_points[k]);
 
-                        linecircle_intersections[line.line_id].Add(hit);
-                        circleline_intersections[circle.circle_id].Add(hit);
-                    }
+                        if (Math.Abs(hit.tLine) > 1e-6 && Math.Abs(hit.tLine - 1.0) > 1e-6)
+                        {
+                            linecircle_intersections[line.line_id].Add(hit);
+                        }
+
+                        if(Math.Abs(hit.tCircle - circle.startAngle) > 1e-6 && Math.Abs(hit.tCircle - circle.endAngle) > 1e-6)
+                        {
+                            circleline_intersections[circle.circle_id].Add(hit);
+                        }
+                             }
 
                 }
             }
@@ -215,10 +244,14 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                 int lineId = kvp.Key;
                 List<(double tLine, double tCircle, Vector2 point)> line_intersection_data = kvp.Value;
 
+                // Skip processing if there are no intersections for this line
+                if (line_intersection_data.Count == 0) continue;
+
+
                 line_intersection_data.Sort((a, b) => a.tLine.CompareTo(b.tLine));
 
                 // Dedupe near-duplicate tLine within PT_TOL-equivalent in t space.
-                line_intersection_data = DedupeByKey(line_intersection_data, h => h.tParam1, tol: 1e-9);
+                line_intersection_data = DedupeByKey(line_intersection_data, h => h.tParam1, tol: 1e-6);
 
 
                 // Get the original line
@@ -262,61 +295,147 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                 int circleId = kvp.Key;
                 List<(double tLine, double tCircle, Vector2 point)> circle_intersection_data = kvp.Value;
 
+                // Skip processing if there are no intersections for this circle    
+                if (circle_intersection_data.Count == 0) continue;
+
                 circle_intersection_data.Sort((a, b) => a.tCircle.CompareTo(b.tCircle));
 
                 // Dedupe near-duplicate tLine within PT_TOL-equivalent in t space.
-                circle_intersection_data = DedupeByKey(circle_intersection_data, h => h.tParam2, tol: 1e-9);
+                circle_intersection_data = DedupeByKey(circle_intersection_data, h => h.tParam2, tol: 1e-6);
 
                 // Get the original circle
                 circle_store originalcircle = circle_data.circleMap[circleId];
 
                 double StartAngle = originalcircle.startAngle;
 
-                foreach (var (tLine, tCircle, pt) in circle_intersection_data)
+                if(originalcircle.type == 0)
                 {
-                    // Create a new circular arc segment from startAngle to EndAngle
-                    circle_store newCircle = new circle_store
+                    // Full circle, split into segments based on intersection points
+                    if (circle_intersection_data.Count == 1)
+                    {
+                        // Intersection at one point, split into two arcs
+                        var (tLine, tCircle, pt) = circle_intersection_data[0];
+
+                        double endAngle1 = tCircle + Math.PI;
+                        // Create the first circular arc segment from startAngle to tCircle
+                        circle_store newCircle1 = new circle_store
+                        {
+                            circle_id = 0,
+                            circleCenterPt = originalcircle.circleCenterPt,
+                            circleRadius = originalcircle.circleRadius,
+                            startAngle = tCircle,
+                            endAngle = endAngle1,
+                            type = 1
+                        };
+                        new_circles.Add(newCircle1);
+
+                        circle_store newCircle2 = new circle_store
+                        {
+                            circle_id = 0,
+                            circleCenterPt = originalcircle.circleCenterPt,
+                            circleRadius = originalcircle.circleRadius,
+                            startAngle = endAngle1,
+                            endAngle = tCircle,
+                            type = 1
+                        };
+                        new_circles.Add(newCircle2);
+                    }
+                    else
+                    {
+                        var (tLine1, tCircle1, pt1) = circle_intersection_data[0];
+                        StartAngle = tCircle1;
+
+                        for (int i = 1; i < circle_intersection_data.Count; i++)
+                        {
+                            var (tLine2, tCircle2, pt2) = circle_intersection_data[i];
+
+                            // Create a new circular arc segment from startAngle to tCircle
+                            circle_store newCircle = new circle_store
+                            {
+                                circle_id = 0,
+                                circleCenterPt = originalcircle.circleCenterPt,
+                                circleRadius = originalcircle.circleRadius,
+                                startAngle = StartAngle,
+                                endAngle = tCircle2,
+                                type = 1
+                            };
+                            new_circles.Add(newCircle);
+                            // Update startAngle for the next segment
+                            StartAngle = tCircle2;
+                        }
+
+                        // Last segment from last intersection point to first intersection point
+                        circle_store lastCircle = new circle_store
+                        {
+                            circle_id = 0,
+                            circleCenterPt = originalcircle.circleCenterPt,
+                            circleRadius = originalcircle.circleRadius,
+                            startAngle = StartAngle,
+                            endAngle = tCircle1,
+                            type = 1
+                        };
+                        new_circles.Add(lastCircle);
+                    }
+
+                }
+                else if (originalcircle.type == 1)
+                {
+                    // Circular arc, split into segments based on intersection points
+
+                    foreach (var (tLine, tCircle, pt) in circle_intersection_data)
+                    {
+                        // Create a new circular arc segment from startAngle to EndAngle
+                        circle_store newCircle = new circle_store
+                        {
+                            circle_id = 0,
+                            circleCenterPt = originalcircle.circleCenterPt,
+                            circleRadius = originalcircle.circleRadius,
+                            startAngle = StartAngle,
+                            endAngle = tCircle,
+                            type = 1
+                        };
+                        new_circles.Add(newCircle);
+
+                        // Update startAngle for the next segment
+                        StartAngle = tCircle;
+                    }
+
+                    // Add the last circular arc segment from the last intersection point to the original circle's end angle
+                    circle_store lastCircle = new circle_store
                     {
                         circle_id = 0,
                         circleCenterPt = originalcircle.circleCenterPt,
                         circleRadius = originalcircle.circleRadius,
                         startAngle = StartAngle,
-                        endAngle = tCircle,
+                        endAngle = originalcircle.endAngle,
                         type = 1
                     };
-                    new_circles.Add(newCircle);
+                    new_circles.Add(lastCircle);
 
-                    // Update startAngle for the next segment
-                    StartAngle = tCircle;
                 }
 
-                // Add the last circular arc segment from the last intersection point to the original circle's end angle
-                circle_store lastCircle = new circle_store
-                {
-                    circle_id = 0,
-                    circleCenterPt = originalcircle.circleCenterPt,
-                    circleRadius = originalcircle.circleRadius,
-                    startAngle = StartAngle,
-                    endAngle = originalcircle.endAngle,
-                    type = 1
-                };
-                new_circles.Add(lastCircle);
             }
 
 
             // Remove the original lines that have been split from the line data
             foreach (var kvp in linecircle_intersections)
             {
-                int lineId = kvp.Key;
-                line_data.remove_line(lineId);
+                if (kvp.Value.Count > 0)    
+                {
+                    int lineId = kvp.Key;
+                    line_data.remove_line(lineId);
+                }
             }
 
 
             // Remove the original circles that have been split from the circle data
             foreach (var kvp in circleline_intersections)
             {
-                int circleId = kvp.Key;
-                circle_data.remove_circle(circleId);
+                if (kvp.Value.Count > 0)    
+                {
+                    int circleId = kvp.Key;
+                    circle_data.remove_circle(circleId);
+                }
             }
 
             // Re-add pieces with fresh ids.
@@ -1326,10 +1445,24 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             }
 
             Vector2 d = end - start;
-            double startAngle_rad = startAngle * (Math.PI / 180.0);
-            double endAngle_rad = endAngle * (Math.PI / 180.0);
+            const double TWO_PI = 2.0 * Math.PI;
+            const double ANG_EPS = 1e-6;   // angular tolerance, radians
 
-            double sweep = endAngle_rad - startAngle_rad;
+            double rawSweep = (double)endAngle - (double)startAngle;
+
+            double sweep;
+            if (Math.Abs(rawSweep) >= TWO_PI - ANG_EPS)
+            {
+                // One full turn (or more) — a closed loop.
+                sweep = TWO_PI;
+            }
+            else
+            {
+                sweep = rawSweep % TWO_PI; // (-2π, 2π)
+                if (sweep <= 0.0) sweep += TWO_PI;// (0, 2π]
+            }
+
+          
 
             void TryHit(double t)
             {
@@ -1342,10 +1475,15 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                     (float)(start.Y + t * d.Y));
 
                 double theta = Math.Atan2(P_line.Y - center.Y, P_line.X - center.X);
-                double thetaUnrolled = startAngle_rad + NormalizeCCW(theta - startAngle_rad);
 
-                if (thetaUnrolled < startAngle_rad - 1e-9) return;
-                if (thetaUnrolled > startAngle_rad + sweep + 1e-9) return;
+                // Relative angle from start, wrapped CCW into [0, 2π).
+                double rel = theta - (double)startAngle;
+                rel -= TWO_PI * Math.Floor(rel / TWO_PI);
+
+                // Outside the arc's CCW extent?
+                if (rel > sweep + ANG_EPS) return;
+
+                double thetaUnrolled = (double)startAngle + rel;
 
                 Vector2 P_circle = new Vector2(
                     (float)(center.X + radius * Math.Cos(thetaUnrolled)),
@@ -1355,7 +1493,6 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                     0.5f * (P_line.X + P_circle.X),
                     0.5f * (P_line.Y + P_circle.Y));
 
-                // Append to the LOCAL lists, not the out parameters.
                 tLineList.Add(t);
                 tCircleList.Add(thetaUnrolled);
                 pointsList.Add(P_shared);
@@ -1384,7 +1521,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
         private static List<(double tParam1, double tParam2, Vector2 point)> DedupeByKey(List<(double tParam1, double tParam2,
             Vector2 point)> items, Func<(double tParam1, double tParam2, Vector2 point), double> keySelector,
-    double tol = 1e-9)
+    double tol = 1e-6)
         {
             items.Sort((a, b) => keySelector(a).CompareTo(keySelector(b)));
             var result = new List<(double tParam1, double tParam2, Vector2 point)>();

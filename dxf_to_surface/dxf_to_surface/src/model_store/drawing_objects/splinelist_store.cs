@@ -29,6 +29,10 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         public bool isPeriodic;
         public bool isRational;
 
+        public Vector2 splinestartPt;
+        public Vector2 splineendPt;
+
+
         // fit-point splines (LibreCAD "spline through points"):
         // set controlPoints/weights/knots by *interpolation* at import, OR
         // keep fitPoints and interpolate lazily. Prefer the former.
@@ -361,6 +365,19 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                 isRational = isRational,
                 fitPoints = fitPoints
             };
+
+            // Set the end points of the spline based on the control points
+            int p = spline.degree;
+            int n = spline.controlPoints.Count - 1;
+            double uMin = spline.knots[p];
+            double uMax = spline.knots[n + 1];
+
+            Vector2 splinestartPt = spline.GetSplinePoint(uMin);
+            Vector2 splineendPt = spline.GetSplinePoint(uMax);
+
+            spline.splinestartPt = splinestartPt;
+            spline.splineendPt = splineendPt;
+
 
             splineMap.Add(splineID, spline);
             splineCount++;

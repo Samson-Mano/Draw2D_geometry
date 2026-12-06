@@ -44,6 +44,25 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         public HashSet<int> selected_node_ids { get; } = new HashSet<int>();
 
 
+        private label_list_store node_labels;
+
+        //_________________________________________________________________________________________________________________
+        // Tolerance in model units. Make this configurable in real code.
+        private const float NodeSnapTol = 1e-4f;
+        private const float CellSize = NodeSnapTol * 2f;
+
+        private static (int, int) CellOf(Vector2 p) =>
+            ((int)Math.Floor(p.X / CellSize),
+             (int)Math.Floor(p.Y / CellSize));
+
+        private static long KeyOf(int ix, int iy) =>
+            ((long)ix << 32) ^ (uint)iy;
+
+
+        private Dictionary<long, List<int>> grid = new Dictionary<long, List<int>>();
+        private float tolSq = NodeSnapTol * NodeSnapTol;
+
+
         public nodelist_store()
         {
             // (Re)Initialize the data
@@ -53,19 +72,61 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             InitializeShader();
             InitializeBuffers();
 
+            node_labels = new label_list_store();
+
         }
 
 
 
-        public void add_node(int t_node_id, Vector2 t_nodePosition)
+        public void add_node(Vector2 t_nodePosition)
         {
+
+            (int cx, int cy) = CellOf(t_nodePosition);
+
+
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                for (int dy = -1; dy <= 1; dy++)
+                {
+                    long key1 = KeyOf(cx + dx, cy + dy);
+
+                    if (!grid.TryGetValue(key1, out List<int> bucket))
+                    {
+                        continue;
+                    }
+                        
+                    foreach (int idx in bucket)
+                    {
+                        if (Vector2.DistanceSquared(nodeMap[idx], t_nodePosition) < tolSq)
+                        {
+                            // Node already exists, do not add
+                            return; 
+                        }
+                    }
+                }
+            }
+
+
+
             // Add the node to the nodeMap
-            nodeMap[t_node_id] = t_nodePosition;
+            int newIdx = nodeCount; // Increment index for new node
+            nodeMap[newIdx] = t_nodePosition;
             nodeCount++;
+
+            long key = KeyOf(cx, cy);
+
+            if (!grid.TryGetValue(key, out List<int> b))
+            {
+                grid[key] = b = new List<int>(2);
+            }
+                
+            b.Add(newIdx);
+
 
             // Update the vertex buffer and index buffer
             // UpdateBuffers();
         }
+
 
 
         public void remove_node(int t_node_id)  
@@ -130,7 +191,35 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             _nodeVBO.ClearVertexBuffer();
             _nodeVBO.AppendVertexBuffer(node_vertices.ToArray());
 
+
+
         }
+
+
+        public void update_labels(float geom_size)
+        {
+            float font_size = 14.0f;
+
+            float font_scale = geom_size * 0.01f * (font_size / 12.0f) * 0.025f;
+
+            //______________________________________________________________
+            // Create the node id labels
+            node_labels.clear_labels();
+
+            foreach (var node in nodeMap)
+            {
+                string labelText = node.Key.ToString();
+                Vector2 labelPosition = node.Value + new Vector2(gvariables_static.PointSize + 2.0f * labelText.Length * font_scale, 
+                    gvariables_static.PointSize); // Offset the label position
+                Vector3 labelColor = gvariables_static.ColorUtils.get_PtColor();
+
+                node_labels.add_label(node.Key, labelText, labelPosition, labelColor);
+            }
+
+            node_labels.update_buffer(gvariables_static.geom_size);
+
+        }
+
 
 
         public void clear_nodes()
@@ -143,6 +232,8 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             _nodeIBO.ClearIndexBuffer();
             _nodeVBO.ClearVertexBuffer();
 
+
+            node_labels.clear_labels();
         }
 
 
@@ -169,6 +260,10 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             _nodeShader.SetVector4("vertexColor", nodeVertexColor);
             _nodeShader.SetVector4("uSelectionColor", selectedNodeVertexColor);
 
+
+            //__________________________________________________________________________________________________________________
+            node_labels.update_openTK_uniforms(uMVP, zoomscale, gvariables_static.geom_transparency);
+
         }
 
 
@@ -194,6 +289,8 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             // Paint the selected nodes last so that they are on top of the other nodes
             paint_selected_nodes();
 
+
+            node_labels.paint_static_labels();
 
         }
 
@@ -229,9 +326,12 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                 Vector2 startPt = new Vector2(nodePt.X + gvariables_static.PointSize, nodePt.Y);    
 
 
-                for (int i = 1; i < CIRCLE_VERTEX_COUNT; i++)
+                for (int i = 1; i < CIRCLE_VERTEX_COUNT + 1; i++)
                 {
-                    float angle = 2.0f * (float)Math.PI * i / CIRCLE_VERTEX_COUNT;
+
+                    int i_step = i % CIRCLE_VERTEX_COUNT;
+
+                    float angle = ((2.0f * (float)Math.PI * i_step) / CIRCLE_VERTEX_COUNT);
                     float x = nodePt.X + gvariables_static.PointSize * (float)Math.Cos(angle);
                     float y = nodePt.Y + gvariables_static.PointSize * (float)Math.Sin(angle);
 
@@ -246,6 +346,9 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                         nodePt.X, nodePt.Y, 0.0f, -1.0f, // Bottom-left
                         startPt.X, startPt.Y, 1.0f, 1.0f, // Top-right
                     };
+
+
+                    node_vertices.AddRange(triVertices);
 
                     // 6. Add the indices for the triangle (single triangle)
                     int[] triIndices = new int[]
@@ -267,6 +370,112 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
 
 
+        // Object selection 
+        #region "Object Selection"
+
+        public void add_selected_nodes(Vector2 corner_pt1, Vector2 corner_pt2, bool IsRemove)
+        {
+            bool is_selection_changed = false;
+            List<int> t_selected_node_ids = new List<int>();
+
+            foreach (var node in nodeMap)
+            {
+                bool isNodeSelected = false;
+
+                if (gvariables_static.is_RectangleSelection)
+                {
+                    // Check if the node is within the selection rectangle
+                    isNodeSelected = gvariables_static.isPointSelected(corner_pt1, corner_pt2, node.Value);
+                }
+                else
+                {
+                    // Check if the node is within the selection circle
+                    isNodeSelected = gvariables_static.isPointSelected(corner_pt1, corner_pt2, node.Value);
+                }
+
+
+                // Check if the node is within the selection rectangle
+                if (isNodeSelected)
+                {
+                    t_selected_node_ids.Add(node.Key);
+                }
+            }
+
+
+            if (IsRemove == false)
+            {
+                // Add to the selected node list
+                int initialCount = selected_node_ids.Count;
+                this.selected_node_ids.UnionWith(t_selected_node_ids);
+                is_selection_changed = this.selected_node_ids.Count != initialCount;
+            }
+            else
+            {
+                // Remove from the selected node list
+                int initialCount = selected_node_ids.Count;
+                this.selected_node_ids.ExceptWith(t_selected_node_ids);
+                is_selection_changed = this.selected_node_ids.Count != initialCount;
+            }
+
+
+            if (is_selection_changed)
+            {
+                // Update the selected node index buffer
+                List<int> selected_node_indices = new List<int>();
+
+                int t_id = 0;
+                foreach (var node in nodeMap)
+                {
+                    bool isSelected = selected_node_ids.Contains(node.Key);
+                    get_selectednode_index_buffer(node.Value, isSelected, ref selected_node_indices, ref t_id);
+                }
+
+                // Update the selected node index buffer
+                _selectednodeIBO.ClearIndexBuffer();
+                _selectednodeIBO.AppendIndexBuffer(selected_node_indices.ToArray());
+            }
+
+        }
+
+
+        private void get_selectednode_index_buffer(Vector2 node, bool isSelected, ref List<int> selected_node_indices, ref int t_id)
+        {
+            if (isSelected == true)
+            {
+                for (int i = 1; i < CIRCLE_VERTEX_COUNT + 1; i++)
+                {
+                    // 6. Add the indices for the triangle (single triangle)
+                    int[] triIndices = new int[]
+                    {
+                        (t_id * 3) + 0, (t_id * 3) + 1, (t_id * 3) + 2 // Single triangle
+                    };
+
+                    selected_node_indices.AddRange(triIndices);
+
+                    t_id++;
+
+         
+                }
+            }
+            else
+            {
+                t_id += CIRCLE_VERTEX_COUNT; // Skip the indices for unselected nodes
+            }
+        
+        }
+
+
+
+        public void clear_selected_nodes()
+        {
+            selected_node_ids.Clear();
+
+            // Clear the selected node index buffer
+            _selectednodeIBO.ClearIndexBuffer();
+        }
+
+
+        #endregion
 
 
 

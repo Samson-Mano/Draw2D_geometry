@@ -610,6 +610,10 @@ namespace dxf_to_surface.src.events_handler
             drawingData.spline_data.UpdateBuffers();
 
 
+            // Create the regions
+            drawingData.create_regions();
+
+
             //___________________________________________________________________________________
 
             IsModelSet = true;

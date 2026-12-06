@@ -70,6 +70,12 @@
     <Compile Include="other_windows\edgeconstraint_frm.Designer.cs">
       <DependentUpon>edgeconstraint_frm.cs</DependentUpon>
     </Compile>
+    <Compile Include="other_windows\nodeconstraint_frm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="other_windows\nodeconstraint_frm.Designer.cs">
+      <DependentUpon>nodeconstraint_frm.cs</DependentUpon>
+    </Compile>
     <Compile Include="other_windows\surfaceconstraint_frm.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -111,6 +117,9 @@
     </EmbeddedResource>
     <EmbeddedResource Include="other_windows\edgeconstraint_frm.resx">
       <DependentUpon>edgeconstraint_frm.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="other_windows\nodeconstraint_frm.resx">
+      <DependentUpon>nodeconstraint_frm.cs</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Include="other_windows\surfaceconstraint_frm.resx">
       <DependentUpon>surfaceconstraint_frm.cs</DependentUpon>
