@@ -529,6 +529,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         private void get_spline_buffers(ref List<float> spline_vertices, ref List<int> spline_indices)
         {
             int t_id = 0;
+            float line_thickness = gvariables_static.geom_size * gvariables_static.LineThickness * 0.5f;
 
             foreach (spline_store spline in splineMap.Values)
             {
@@ -611,8 +612,8 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                     Vector2 perpendicular_endPt = new Vector2(-normalizedDir_endPt.Y, normalizedDir_endPt.X);
 
                     // 3. Offset the start and end points by half the line width in the direction of the perpendicular vector
-                    Vector2 startoffset = perpendicular_startPt * (gvariables_static.LineThickness * 0.5f);
-                    Vector2 endoffset = perpendicular_endPt * (gvariables_static.LineThickness * 0.5f);
+                    Vector2 startoffset = perpendicular_startPt * line_thickness;
+                    Vector2 endoffset = perpendicular_endPt * line_thickness;
 
                     // 4. Generate te 4 corner points of the quad representing the line segment
                     Vector2 tl = startPt + startoffset; // Top-left

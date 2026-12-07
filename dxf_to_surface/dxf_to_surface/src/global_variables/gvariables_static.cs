@@ -193,10 +193,9 @@ namespace dxf_to_surface.src.global_variables
         public static float geom_size = 0.0f;
 
 
-        public static float PointSize = 1.2f;
-        public static float LineWidth = 3.0f;
-
-        public static float LineThickness = 1.2f;
+        public static float PointSize = 0.0044f;
+       
+        public static float LineThickness = 0.0022f;
 
 
         public static GDIFontAtlas main_font = new GDIFontAtlas();

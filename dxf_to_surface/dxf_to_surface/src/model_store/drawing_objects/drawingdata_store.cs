@@ -77,8 +77,9 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
             line_data.UpdateBuffers();
             circle_data.UpdateBuffers();
-
-
+            ellipse_data.UpdateBuffers();
+            spline_data.UpdateBuffers();
+            
             create_node_data();
 
             // planargraph_store planargraph = new planargraph_store(line_data, circle_data, ellipse_data, spline_data);
@@ -138,13 +139,6 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
 
         }
-
-
-        public void update_labels(float geom_size)
-        {
-            node_data.update_labels(geom_size);
-        }
-
 
 
         public void select_edges(Vector2 corner_pt1, Vector2 corner_pt2, bool isRightButton, drawing_events graphic_events_control)

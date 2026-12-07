@@ -1,4 +1,5 @@
 ﻿using dxf_to_surface.src.global_variables;
+using MathNet.Numerics;
 using OpenTK;
 using System;
 using System.Collections.Generic;
@@ -20,22 +21,22 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             ref splinelist_store spline_data)
         {
             // Check if the splines self intersect and remove them from the spline data if they do
-            // Self-intersecting splines are not supported
-            Remove_selfintersecting_splines(ref spline_data);
+            // // Self-intersecting splines are not supported
+            // Remove_selfintersecting_splines(ref spline_data);
 
             // Perform intersection and splitting for lines, circles, and ellipses
             // Hierarchy 1: Line-Line, Line-Circle, Line-Ellipse
             Line_Line_Intersection_and_Splitting(ref line_data);
             Line_Circle_Intersection_and_Splitting(ref line_data, ref circle_data);
-            // Line_Ellipse_Intersection_and_Splitting(ref line_data, ref ellipse_data);
+            Line_Ellipse_Intersection_and_Splitting(ref line_data, ref ellipse_data);
             // Line_Spline_Intersection_and_Splitting(ref line_data, ref spline_data);
 
             // Hierarchy 2: Circle-Circle, Circle-Ellipse
-            // Circle_Circle_Intersection_and_Splitting(ref circle_data);
-            // Circle_Ellipse_Intersection_and_Splitting(ref circle_data, ref ellipse_data);
+            Circle_Circle_Intersection_and_Splitting(ref circle_data);
+            Circle_Ellipse_Intersection_and_Splitting(ref circle_data, ref ellipse_data);
 
             // Hierarchy 3: Ellipse-Ellipse
-            // Ellipse_Ellipse_Intersection_and_Splitting(ref ellipse_data);
+            Ellipse_Ellipse_Intersection_and_Splitting(ref ellipse_data);
 
         }
 
@@ -67,6 +68,8 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             // Perform line-line intersection and splitting
             // Line - Line Intersection and Splitting
 
+            const double PT_TOL = 1e-6;  // Tolerance for deduplication of intersection points
+
             // Dictionary to store line ids and their corresponding intersecting param t values
             Dictionary<int, List<(double tSelf, double tOther, Vector2 point)>> line_intersections =
                 new Dictionary<int, List<(double tSelf, double tOther, Vector2 point)>>();
@@ -97,12 +100,12 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                         (double t1, double t2, Vector2 point) hit =  (t1[k], t2[k], pts[k]);
 
                         // For line1, tSelf = t1[k]; for line2, tSelf = t2[k].
-                        if (Math.Abs(hit.t1) > 1e-6 && Math.Abs(hit.t1 - 1.0) > 1e-6)
+                        if (Math.Abs(hit.t1) > PT_TOL && Math.Abs(hit.t1 - 1.0) > PT_TOL)
                         {
                             line_intersections[line1.line_id].Add(hit);
                         }
 
-                        if (Math.Abs(hit.t2) > 1e-6 && Math.Abs(hit.t2 - 1.0) > 1e-6)
+                        if (Math.Abs(hit.t2) > PT_TOL && Math.Abs(hit.t2 - 1.0) > PT_TOL)
                         {
                             line_intersections[line2.line_id].Add(hit);
                         }
@@ -126,7 +129,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                 line_intersection_data.Sort((a, b) => a.tSelf.CompareTo(b.tSelf));
 
                 // Dedupe near-duplicate tLine within PT_TOL-equivalent in t space.
-                line_intersection_data = DedupeByKey(line_intersection_data, h => h.tParam1, tol: 1e-6);
+                line_intersection_data = DedupeByKey(line_intersection_data, h => h.tParam1, tol: PT_TOL);
 
                 // Get the original line
                 line_store originalLine = line_data.lineMap[lineId];
@@ -178,6 +181,8 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             // Perform line-circle intersection and splitting
             // Line - Circle Intersection and Splitting
 
+            const double PT_TOL = 1e-6;  // Tolerance for deduplication of intersection points
+
             // Dictionary to store line id, circle id and their corresponding intersecting param t values
             Dictionary<int, List<(double tLine, double tCircle, Vector2 point)>> linecircle_intersections =
                 new Dictionary<int, List<(double tLine, double tCircle, Vector2 point)>>();
@@ -221,16 +226,16 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                         (double tLine, double tCircle, Vector2 point) hit =
                             (line_intersection_param_t[k], circle_intersection_param_t[k], intersection_points[k]);
 
-                        if (Math.Abs(hit.tLine) > 1e-6 && Math.Abs(hit.tLine - 1.0) > 1e-6)
+                        if (Math.Abs(hit.tLine) > PT_TOL && Math.Abs(hit.tLine - 1.0) > PT_TOL)
                         {
                             linecircle_intersections[line.line_id].Add(hit);
                         }
 
-                        if(Math.Abs(hit.tCircle - circle.startAngle) > 1e-6 && Math.Abs(hit.tCircle - circle.endAngle) > 1e-6)
+                        if(Math.Abs(hit.tCircle - circle.startAngle) > PT_TOL && Math.Abs(hit.tCircle - circle.endAngle) > PT_TOL)
                         {
                             circleline_intersections[circle.circle_id].Add(hit);
                         }
-                             }
+                    }
 
                 }
             }
@@ -251,7 +256,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                 line_intersection_data.Sort((a, b) => a.tLine.CompareTo(b.tLine));
 
                 // Dedupe near-duplicate tLine within PT_TOL-equivalent in t space.
-                line_intersection_data = DedupeByKey(line_intersection_data, h => h.tParam1, tol: 1e-6);
+                line_intersection_data = DedupeByKey(line_intersection_data, h => h.tParam1, tol: PT_TOL);
 
 
                 // Get the original line
@@ -301,7 +306,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                 circle_intersection_data.Sort((a, b) => a.tCircle.CompareTo(b.tCircle));
 
                 // Dedupe near-duplicate tLine within PT_TOL-equivalent in t space.
-                circle_intersection_data = DedupeByKey(circle_intersection_data, h => h.tParam2, tol: 1e-6);
+                circle_intersection_data = DedupeByKey(circle_intersection_data, h => h.tParam2, tol: PT_TOL);
 
                 // Get the original circle
                 circle_store originalcircle = circle_data.circleMap[circleId];
@@ -317,7 +322,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                         var (tLine, tCircle, pt) = circle_intersection_data[0];
 
                         double endAngle1 = tCircle + Math.PI;
-                        // Create the first circular arc segment from startAngle to tCircle
+                        // Create the first circular arc segment from tCircle to endAngle1
                         circle_store newCircle1 = new circle_store
                         {
                             circle_id = 0,
@@ -329,6 +334,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                         };
                         new_circles.Add(newCircle1);
 
+                        // Create the second circular arc segment from endAngle1 to tCircle
                         circle_store newCircle2 = new circle_store
                         {
                             circle_id = 0,
@@ -465,6 +471,8 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             // Perform line-ellipse intersection and splitting
             // Line - Ellipse Intersection and Splitting
 
+            const double PT_TOL = 1e-6;  // Tolerance for deduplication of intersection points
+
             // Dictionary to store line id, ellipse id and their corresponding intersecting param t values
             Dictionary<int, List<(double tLine, double tEllipse, Vector2 point)>> lineellipse_intersections =
                 new Dictionary<int, List<(double tLine, double tEllipse, Vector2 point)>>();
@@ -509,8 +517,15 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                         (double tLine, double tEllipse, Vector2 point) hit =
                             (line_intersection_param_t[k], ellipse_intersection_param_t[k], intersection_points[k]);
 
-                        lineellipse_intersections[line.line_id].Add(hit);
-                        ellipseline_intersections[ellipse.ellipse_id].Add(hit);
+                        if (Math.Abs(hit.tLine) > PT_TOL && Math.Abs(hit.tLine - 1.0) > PT_TOL)
+                        {
+                            lineellipse_intersections[line.line_id].Add(hit);
+                        }
+
+                        if (Math.Abs(hit.tEllipse - ellipse.startParameter) > PT_TOL && Math.Abs(hit.tEllipse - ellipse.endParameter) > PT_TOL)
+                        {
+                            ellipseline_intersections[ellipse.ellipse_id].Add(hit);
+                        }
                     }
 
                 }
@@ -524,10 +539,14 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                 int lineId = kvp.Key;
                 List<(double tLine, double tEllipse, Vector2 point)> line_intersection_data = kvp.Value;
 
+                // Skip processing if there are no intersections for this line    
+                if (line_intersection_data.Count == 0) continue;
+
+
                 line_intersection_data.Sort((a, b) => a.tLine.CompareTo(b.tLine));
 
                 // Dedupe near-duplicate tLine within PT_TOL-equivalent in t space.
-                line_intersection_data = DedupeByKey(line_intersection_data, h => h.tParam1, tol: 1e-9);
+                line_intersection_data = DedupeByKey(line_intersection_data, h => h.tParam1, tol: PT_TOL);
 
 
                 // Get the original line
@@ -570,20 +589,127 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                 int ellipseId = kvp.Key;
                 List<(double tLine, double tEllipse, Vector2 point)> ellipse_intersection_data = kvp.Value;
 
+                // Skip processing if there are no intersections for this ellipse    
+                if (ellipse_intersection_data.Count == 0) continue;
+
+
                 ellipse_intersection_data.Sort((a, b) => a.tEllipse.CompareTo(b.tEllipse));
 
                 // Dedupe near-duplicate tLine within PT_TOL-equivalent in t space.
-                ellipse_intersection_data = DedupeByKey(ellipse_intersection_data, h => h.tParam2, tol: 1e-9);
+                ellipse_intersection_data = DedupeByKey(ellipse_intersection_data, h => h.tParam2, tol: PT_TOL);
 
                 // Get the original ellipse
                 ellipse_store originalellipse = ellipse_data.ellipseMap[ellipseId];
 
                 double StartAngle = originalellipse.startParameter;
 
-                foreach (var (tLine, tEllipse, pt) in ellipse_intersection_data)
+                if (originalellipse.type == 0)
                 {
-                    // Create a new circular arc segment from startAngle to EndAngle
-                    ellipse_store newEllipse = new ellipse_store
+                    // Full ellipse, split into segments based on intersection points
+                    if (ellipse_intersection_data.Count == 1)
+                    {
+                        // Intersection at one point, split into two elliptical arcs
+                        var (tLine, tEllipse, pt) = ellipse_intersection_data[0];
+
+                        double endAngle1 = tEllipse + Math.PI;
+                        // Create the first elliptical arc segment from tEllipse to endAngle1
+                        ellipse_store newEllipse1 = new ellipse_store
+                        {
+                            ellipse_id = 0,
+                            ellipseCenterPt = originalellipse.ellipseCenterPt,
+                            ellipseMajorAxis = originalellipse.ellipseMajorAxis,
+                            ellipseMinorAxis = originalellipse.ellipseMinorAxis,
+                            ellipseRotationAngle = originalellipse.ellipseRotationAngle,
+                            startParameter = tEllipse,
+                            endParameter = endAngle1,
+                            type = 1
+                        };
+                        new_ellipses.Add(newEllipse1);
+
+                        // Create the second elliptical arc segment from endAngle1 to tEllipse
+                        ellipse_store newEllipse2 = new ellipse_store
+                        {
+                            ellipse_id = 0,
+                            ellipseCenterPt = originalellipse.ellipseCenterPt,
+                            ellipseMajorAxis = originalellipse.ellipseMajorAxis,
+                            ellipseMinorAxis = originalellipse.ellipseMinorAxis,
+                            ellipseRotationAngle = originalellipse.ellipseRotationAngle,
+                            startParameter = endAngle1,
+                            endParameter = tEllipse,
+                            type = 1
+                        };
+                        new_ellipses.Add(newEllipse2);
+
+                    }
+                    else
+                    {
+                        var (tLine1, tEllipse1, pt1) = ellipse_intersection_data[0];
+                        StartAngle = tEllipse1;
+
+                        for (int i = 1; i< ellipse_intersection_data.Count; i++)
+                        {
+                            var (tLine2, tEllipse2, pt2) = ellipse_intersection_data[i];
+
+                            // Create a new elliptical arc segment from startAngle to tEllipse2
+                            ellipse_store newEllipse = new ellipse_store
+                            {
+                                ellipse_id = 0,
+                                ellipseCenterPt = originalellipse.ellipseCenterPt,
+                                ellipseMajorAxis = originalellipse.ellipseMajorAxis,
+                                ellipseMinorAxis = originalellipse.ellipseMinorAxis,
+                                ellipseRotationAngle = originalellipse.ellipseRotationAngle,
+                                startParameter = StartAngle,
+                                endParameter = tEllipse2,
+                                type = 1
+                            };
+                            new_ellipses.Add(newEllipse);
+
+                            // Update startAngle for the next segment
+                            StartAngle = tEllipse2;
+                        }
+
+                        // Last segment from last intersection point to first intersection point
+                        ellipse_store lastEllipse = new ellipse_store
+                        {
+                            ellipse_id = 0,
+                            ellipseCenterPt = originalellipse.ellipseCenterPt,
+                            ellipseMajorAxis = originalellipse.ellipseMajorAxis,
+                            ellipseMinorAxis = originalellipse.ellipseMinorAxis,
+                            ellipseRotationAngle = originalellipse.ellipseRotationAngle,
+                            startParameter = StartAngle,
+                            endParameter = tEllipse1,
+                            type = 1
+                        };
+                        new_ellipses.Add(lastEllipse);
+                    }
+
+                }
+                else if (originalellipse.type == 1)
+                {
+                    // Elliptical arc, split into segments based on intersection points
+
+                    foreach (var (tLine, tEllipse, pt) in ellipse_intersection_data)
+                    {
+                        // Create a new circular arc segment from startAngle to EndAngle
+                        ellipse_store newEllipse = new ellipse_store
+                        {
+                            ellipse_id = 0,
+                            ellipseCenterPt = originalellipse.ellipseCenterPt,
+                            ellipseMajorAxis = originalellipse.ellipseMajorAxis,
+                            ellipseMinorAxis = originalellipse.ellipseMinorAxis,
+                            ellipseRotationAngle = originalellipse.ellipseRotationAngle,
+                            startParameter = StartAngle,
+                            endParameter = tEllipse,
+                            type = 1
+                        };
+                        new_ellipses.Add(newEllipse);
+
+                        // Update startAngle for the next segment
+                        StartAngle = tEllipse;
+                    }
+
+                    // Add the last circular arc segment from the last intersection point to the original circle's end angle
+                    ellipse_store lastEllipse = new ellipse_store
                     {
                         ellipse_id = 0,
                         ellipseCenterPt = originalellipse.ellipseCenterPt,
@@ -591,28 +717,13 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                         ellipseMinorAxis = originalellipse.ellipseMinorAxis,
                         ellipseRotationAngle = originalellipse.ellipseRotationAngle,
                         startParameter = StartAngle,
-                        endParameter = tEllipse,
+                        endParameter = originalellipse.endParameter,
                         type = 1
                     };
-                    new_ellipses.Add(newEllipse);
+                    new_ellipses.Add(lastEllipse);
 
-                    // Update startAngle for the next segment
-                    StartAngle = tEllipse;
                 }
 
-                // Add the last circular arc segment from the last intersection point to the original circle's end angle
-                ellipse_store lastEllipse = new ellipse_store
-                {
-                    ellipse_id = 0,
-                    ellipseCenterPt = originalellipse.ellipseCenterPt,
-                    ellipseMajorAxis = originalellipse.ellipseMajorAxis,
-                    ellipseMinorAxis = originalellipse.ellipseMinorAxis,
-                    ellipseRotationAngle = originalellipse.ellipseRotationAngle,
-                    startParameter = StartAngle,
-                    endParameter = originalellipse.endParameter,
-                    type = 1
-                };
-                new_ellipses.Add(lastEllipse);
             }
 
 
@@ -620,16 +731,22 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             // Remove the original lines that have been split from the line data
             foreach (var kvp in lineellipse_intersections)
             {
-                int lineId = kvp.Key;
-                line_data.remove_line(lineId);
+                if(kvp.Value.Count > 0)
+                {
+                    int lineId = kvp.Key;
+                    line_data.remove_line(lineId);
+                }
             }
 
 
             // Remove the original ellipses that have been split from the ellipse data
             foreach (var kvp in ellipseline_intersections)
             {
-                int ellipseId = kvp.Key;
-                ellipse_data.remove_ellipse(ellipseId);
+                if(kvp.Value.Count > 0)
+                {
+                    int ellipseId = kvp.Key;
+                    ellipse_data.remove_ellipse(ellipseId);
+                }
             }
 
 
@@ -868,6 +985,8 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             // Perform circle-circle intersection and splitting
             // Circle - Circle Intersection and Splitting
 
+            const double PT_TOL = 1e-6;  // Tolerance for deduplication of intersection points
+
             // Dictionary to store circle id and their corresponding intersecting param t values
             Dictionary<int, List<(double tSelf, double tOther, Vector2 point)>> circle_intersections = 
                 new Dictionary<int, List<(double tSelf, double tOther, Vector2 point)>>();
@@ -896,9 +1015,18 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
                     for(int k = 0; k< t1.Count; k++)
                     {
+                        (double t1, double t2, Vector2 point) hit = (t1[k], t2[k], pts[k]);
+
                         // For circle1, tSelf = t1[k]; for circle2, tSelf = t2[k].
-                        circle_intersections[circle1.circle_id].Add((t1[k], t2[k], pts[k]));
-                        circle_intersections[circle2.circle_id].Add((t2[k], t1[k], pts[k]));
+                        if (Math.Abs(hit.t1 - circle1.startAngle) > PT_TOL && Math.Abs(hit.t1 - circle1.endAngle) > PT_TOL)
+                        {
+                            circle_intersections[circle1.circle_id].Add((t1[k], t2[k], pts[k]));
+                        }
+
+                        if (Math.Abs(hit.t2 - circle2.startAngle) > PT_TOL && Math.Abs(hit.t2 - circle2.endAngle) > PT_TOL)
+                        {
+                            circle_intersections[circle2.circle_id].Add((t2[k], t1[k], pts[k]));
+                        }
                     }
 
                 }
@@ -914,46 +1042,137 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                 int circleId = kvp.Key;
                 List<(double tSelf, double tOther, Vector2 point)> circle_intersection_data = kvp.Value;
 
+                // Skip processing if there are no intersections for this circle
+                if (circle_intersection_data.Count == 0) continue;
+
                 circle_intersection_data.Sort((a, b) => a.tSelf.CompareTo(b.tSelf));
 
                 // Dedupe near-duplicate tLine within PT_TOL-equivalent in t space.
-                circle_intersection_data = DedupeByKey(circle_intersection_data, h => h.tParam1, tol: 1e-9);
+                circle_intersection_data = DedupeByKey(circle_intersection_data, h => h.tParam1, tol: PT_TOL);
 
                 // Get the original circle
                 circle_store originalCircle = circle_data.circleMap[circleId];
-                double startAngle = originalCircle.startAngle;
+                double StartAngle = originalCircle.startAngle;
 
-
-
-                foreach (var (tSelf, tOther, pt) in circle_intersection_data)
+                if (originalCircle.type == 0)
                 {
-                    new_circles.Add(new circle_store
+                    // Full circle, split into segments based on intersection points
+                    if (circle_intersection_data.Count == 1)
+                    {
+                        // Circle and circular arc intersection at one point, split into two circular arcs
+                        var (tSelf, tOther, pt) = circle_intersection_data[0];
+
+                        double endAngle1 = tSelf + Math.PI;
+                        // Create the first circular arc segment from startAngle to tCircle
+                        circle_store newCircle1 = new circle_store
+                        {
+                            circle_id = 0,
+                            circleCenterPt = originalCircle.circleCenterPt,
+                            circleRadius = originalCircle.circleRadius,
+                            startAngle = tSelf,
+                            endAngle = endAngle1,
+                            type = 1
+                        };
+                        new_circles.Add(newCircle1);
+
+                        circle_store newCircle2 = new circle_store
+                        {
+                            circle_id = 0,
+                            circleCenterPt = originalCircle.circleCenterPt,
+                            circleRadius = originalCircle.circleRadius,
+                            startAngle = endAngle1,
+                            endAngle = tSelf,
+                            type = 1
+                        };
+                        new_circles.Add(newCircle2);
+
+                    }
+                    else
+                    {
+                        var (tSelf, tOther, pt) = circle_intersection_data[0];
+                        StartAngle = tSelf;
+
+                        for (int i = 1; i < circle_intersection_data.Count; i++)
+                        {
+                            var (tSelf2, tOther2, pt2) = circle_intersection_data[i];
+
+                            // Create a new circular arc segment from startAngle to tSelf2
+                            circle_store newCircle = new circle_store
+                            {
+                                circle_id = 0,
+                                circleCenterPt = originalCircle.circleCenterPt,
+                                circleRadius = originalCircle.circleRadius,
+                                startAngle = StartAngle,
+                                endAngle = tSelf2,
+                                type = 1
+                            };
+                            new_circles.Add(newCircle);
+                            // Update startAngle for the next segment
+                            StartAngle = tSelf2;
+                        }
+
+                        // Last segment from last intersection point to first intersection point
+                        circle_store lastCircle = new circle_store
+                        {
+                            circle_id = 0,
+                            circleCenterPt = originalCircle.circleCenterPt,
+                            circleRadius = originalCircle.circleRadius,
+                            startAngle = StartAngle,
+                            endAngle = tSelf,
+                            type = 1
+                        };
+                        new_circles.Add(lastCircle);
+                    }
+
+                }
+                else if (originalCircle.type == 1)
+                {
+                    // Circular arc, split into segments based on intersection points
+
+                    foreach (var (tSelf, tOther, pt) in circle_intersection_data)
+                    {
+                        // Create a new circular arc segment from startAngle to EndAngle
+                        circle_store newCircle = new circle_store
+                        {
+                            circle_id = 0,
+                            circleCenterPt = originalCircle.circleCenterPt,
+                            circleRadius = originalCircle.circleRadius,
+                            startAngle = StartAngle,
+                            endAngle = tSelf,
+                            type = 1
+                        };
+                        new_circles.Add(newCircle);
+
+                        // Update startAngle for the next segment
+                        StartAngle = tSelf;
+                    }
+
+                    // Add the last circular arc segment from the last intersection point to the original circle's end angle
+                    circle_store lastCircle = new circle_store
                     {
                         circle_id = 0,
                         circleCenterPt = originalCircle.circleCenterPt,
                         circleRadius = originalCircle.circleRadius,
-                        startAngle = startAngle,
-                        endAngle = tSelf,
+                        startAngle = StartAngle,
+                        endAngle = originalCircle.endAngle,
                         type = 1
-                    });
+                    };
+                    new_circles.Add(lastCircle);
 
-                    startAngle = tSelf;
                 }
 
-                new_circles.Add(new circle_store
-                {
-                    circle_id = 0,
-                    circleCenterPt = originalCircle.circleCenterPt,
-                    circleRadius = originalCircle.circleRadius,
-                    startAngle = startAngle,
-                    endAngle = originalCircle.endAngle,
-                    type = 1
-                });
             }
 
             // Remove the original circles that were split (one removal per circle).
-            foreach (int circleId in circle_intersections.Keys)
-                circle_data.remove_circle(circleId);
+            foreach (var kvp in circle_intersections)
+            {
+                if (kvp.Value.Count > 0)
+                {
+                    int circleId = kvp.Key;
+                    circle_data.remove_circle(circleId);
+                }
+            }
+                
 
             // Re-add pieces with fresh ids.
             HashSet<int> circle_id_list = new HashSet<int>(circle_data.circleMap.Keys);
@@ -972,6 +1191,8 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
             // Perform circle-ellipse intersection and splitting
             // Circle - Ellipse Intersection and Splitting
+
+            const double PT_TOL = 1e-6;  // Tolerance for deduplication of intersection points
 
             // Dictionary to store Circle id, ellipse id and their corresponding intersecting param t values
             Dictionary<int, List<(double tCircle, double tEllipse, Vector2 point)>> circleellipse_intersections =
@@ -1018,8 +1239,15 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                         (double tCircle, double tEllipse, Vector2 point) hit =
                             (circle_intersection_param_t[k], ellipse_intersection_param_t[k], intersection_points[k]);
 
-                        circleellipse_intersections[circle.circle_id].Add(hit);
-                        ellipsecircle_intersections[ellipse.ellipse_id].Add(hit);
+                        if(Math.Abs(hit.tCircle - circle.startAngle) > PT_TOL && Math.Abs(hit.tCircle - circle.endAngle) > PT_TOL)
+                        {
+                            circleellipse_intersections[circle.circle_id].Add(hit);
+                        }
+
+                        if (Math.Abs(hit.tEllipse - ellipse.startParameter) > PT_TOL && Math.Abs(hit.tEllipse - ellipse.endParameter) > PT_TOL)
+                        {
+                            ellipsecircle_intersections[ellipse.ellipse_id].Add(hit);
+                        }
                     }
 
                 }
@@ -1033,46 +1261,129 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             {
                 int circleId = kvp.Key;
                 List<(double tCircle, double tEllipse, Vector2 point)> circle_intersection_data = kvp.Value;
+                
+                // Skip processing if there are no intersections for this circle    
+                if (circle_intersection_data.Count == 0) continue;
 
                 circle_intersection_data.Sort((a, b) => a.tCircle.CompareTo(b.tCircle));
 
                 // Dedupe near-duplicate tCircle within PT_TOL-equivalent in t space.
-                circle_intersection_data = DedupeByKey(circle_intersection_data, h => h.tParam1, tol: 1e-9);
+                circle_intersection_data = DedupeByKey(circle_intersection_data, h => h.tParam1, tol: PT_TOL);
 
                 // Get the original circle
                 circle_store originalcircle = circle_data.circleMap[circleId];
 
                 double StartAngle = originalcircle.startAngle;
 
-                foreach (var (tCircle, tEllipse, pt) in circle_intersection_data)
+                if (originalcircle.type == 0)
                 {
-                    // Create a new circular arc segment from startAngle to EndAngle
-                    circle_store newCircle = new circle_store
+                    // Full circle, split into segments based on intersection points
+                    if (circle_intersection_data.Count == 1)
+                    {
+                        // Intersection at one point, split into two arcs
+                        var (tCircle, tEllipse, pt) = circle_intersection_data[0];
+
+                        double endAngle1 = tCircle + Math.PI;
+                        // Create the first circular arc segment from startAngle to tCircle
+                        circle_store newCircle1 = new circle_store
+                        {
+                            circle_id = 0,
+                            circleCenterPt = originalcircle.circleCenterPt,
+                            circleRadius = originalcircle.circleRadius,
+                            startAngle = tCircle,
+                            endAngle = endAngle1,
+                            type = 1
+                        };
+                        new_circles.Add(newCircle1);
+
+                        circle_store newCircle2 = new circle_store
+                        {
+                            circle_id = 0,
+                            circleCenterPt = originalcircle.circleCenterPt,
+                            circleRadius = originalcircle.circleRadius,
+                            startAngle = endAngle1,
+                            endAngle = tCircle,
+                            type = 1
+                        };
+                        new_circles.Add(newCircle2);
+                    }
+                    else
+                    {
+                        var (tCircle1, tEllipse1, pt1) = circle_intersection_data[0];
+                        StartAngle = tCircle1;
+
+                        for (int i = 1; i < circle_intersection_data.Count; i++)
+                        {
+                            var (tCircle2, tEllipse2, pt2) = circle_intersection_data[i];
+
+                            // Create a new circular arc segment from startAngle to tCircle
+                            circle_store newCircle = new circle_store
+                            {
+                                circle_id = 0,
+                                circleCenterPt = originalcircle.circleCenterPt,
+                                circleRadius = originalcircle.circleRadius,
+                                startAngle = StartAngle,
+                                endAngle = tCircle2,
+                                type = 1
+                            };
+                            new_circles.Add(newCircle);
+                            // Update startAngle for the next segment
+                            StartAngle = tCircle2;
+                        }
+
+                        // Last segment from last intersection point to first intersection point
+                        circle_store lastCircle = new circle_store
+                        {
+                            circle_id = 0,
+                            circleCenterPt = originalcircle.circleCenterPt,
+                            circleRadius = originalcircle.circleRadius,
+                            startAngle = StartAngle,
+                            endAngle = tCircle1,
+                            type = 1
+                        };
+                        new_circles.Add(lastCircle);
+                    }
+
+
+                }
+                else if (originalcircle.type == 1)
+                {
+                    // Circular arc, split into segments based on intersection points
+
+                    foreach (var (tCircle, tEllipse, pt) in circle_intersection_data)
+                    {
+                        // Create a new circular arc segment from startAngle to EndAngle
+                        circle_store newCircle = new circle_store
+                        {
+                            circle_id = 0,
+                            circleCenterPt = originalcircle.circleCenterPt,
+                            circleRadius = originalcircle.circleRadius,
+                            startAngle = StartAngle,
+                            endAngle = tCircle,
+                            type = 1
+                        };
+                        new_circles.Add(newCircle);
+
+                        // Update startAngle for the next segment
+                        StartAngle = tCircle;
+                    }
+
+                    // Add the last circular arc segment from the last intersection point to the original circle's end angle
+                    circle_store lastCircle = new circle_store
                     {
                         circle_id = 0,
                         circleCenterPt = originalcircle.circleCenterPt,
                         circleRadius = originalcircle.circleRadius,
                         startAngle = StartAngle,
-                        endAngle = tCircle,
+                        endAngle = originalcircle.endAngle,
                         type = 1
                     };
-                    new_circles.Add(newCircle);
+                    new_circles.Add(lastCircle);
 
-                    // Update startAngle for the next segment
-                    StartAngle = tCircle;
+
+
                 }
 
-                // Add the last circular arc segment from the last intersection point to the original circle's end angle
-                circle_store lastCircle = new circle_store
-                {
-                    circle_id = 0,
-                    circleCenterPt = originalcircle.circleCenterPt,
-                    circleRadius = originalcircle.circleRadius,
-                    startAngle = StartAngle,
-                    endAngle = originalcircle.endAngle,
-                    type = 1
-                };
-                new_circles.Add(lastCircle);
             }
 
 
@@ -1083,21 +1394,127 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             {
                 int ellipseId = kvp.Key;
                 List<(double tCircle, double tEllipse, Vector2 point)> ellipse_intersection_data = kvp.Value;
+                
+                // Skip processing if there are no intersections for this ellipse    
+                if (ellipse_intersection_data.Count == 0) continue;
 
                 ellipse_intersection_data.Sort((a, b) => a.tEllipse.CompareTo(b.tEllipse));
 
                 // Dedupe near-duplicate tCircle within PT_TOL-equivalent in t space.
-                ellipse_intersection_data = DedupeByKey(ellipse_intersection_data, h => h.tParam2, tol: 1e-9);
+                ellipse_intersection_data = DedupeByKey(ellipse_intersection_data, h => h.tParam2, tol: PT_TOL);
 
                 // Get the original ellipse
                 ellipse_store originalellipse = ellipse_data.ellipseMap[ellipseId];
 
                 double StartAngle = originalellipse.startParameter;
 
-                foreach (var (tCircle, tEllipse, pt) in ellipse_intersection_data)
+                if (originalellipse.type == 0)
                 {
-                    // Create a new circular arc segment from startAngle to EndAngle
-                    ellipse_store newEllipse = new ellipse_store
+                    // Full ellipse, split into segments based on intersection points
+                    if (ellipse_intersection_data.Count == 1)
+                    {
+                        // Intersection at one point, split into two elliptical arcs
+                        var (tCircle, tEllipse, pt) = ellipse_intersection_data[0];
+
+                        double endAngle1 = tEllipse + Math.PI;
+                        // Create the first elliptical arc segment from tEllipse to endAngle1
+                        ellipse_store newEllipse1 = new ellipse_store
+                        {
+                            ellipse_id = 0,
+                            ellipseCenterPt = originalellipse.ellipseCenterPt,
+                            ellipseMajorAxis = originalellipse.ellipseMajorAxis,
+                            ellipseMinorAxis = originalellipse.ellipseMinorAxis,
+                            ellipseRotationAngle = originalellipse.ellipseRotationAngle,
+                            startParameter = tEllipse,
+                            endParameter = endAngle1,
+                            type = 1
+                        };
+                        new_ellipses.Add(newEllipse1);
+
+                        // Create the second elliptical arc segment from endAngle1 to tEllipse
+                        ellipse_store newEllipse2 = new ellipse_store
+                        {
+                            ellipse_id = 0,
+                            ellipseCenterPt = originalellipse.ellipseCenterPt,
+                            ellipseMajorAxis = originalellipse.ellipseMajorAxis,
+                            ellipseMinorAxis = originalellipse.ellipseMinorAxis,
+                            ellipseRotationAngle = originalellipse.ellipseRotationAngle,
+                            startParameter = endAngle1,
+                            endParameter = tEllipse,
+                            type = 1
+                        };
+                        new_ellipses.Add(newEllipse2);
+
+                    }
+                    else
+                    {
+                        var (tCircle1, tEllipse1, pt1) = ellipse_intersection_data[0];
+                        StartAngle = tEllipse1;
+
+                        for (int i = 1; i < ellipse_intersection_data.Count; i++)
+                        {
+                            var (tCircle2, tEllipse2, pt2) = ellipse_intersection_data[i];
+
+                            // Create a new elliptical arc segment from startAngle to tEllipse2
+                            ellipse_store newEllipse = new ellipse_store
+                            {
+                                ellipse_id = 0,
+                                ellipseCenterPt = originalellipse.ellipseCenterPt,
+                                ellipseMajorAxis = originalellipse.ellipseMajorAxis,
+                                ellipseMinorAxis = originalellipse.ellipseMinorAxis,
+                                ellipseRotationAngle = originalellipse.ellipseRotationAngle,
+                                startParameter = StartAngle,
+                                endParameter = tEllipse2,
+                                type = 1
+                            };
+                            new_ellipses.Add(newEllipse);
+
+                            // Update startAngle for the next segment
+                            StartAngle = tEllipse2;
+                        }
+
+                        // Last segment from last intersection point to first intersection point
+                        ellipse_store lastEllipse = new ellipse_store
+                        {
+                            ellipse_id = 0,
+                            ellipseCenterPt = originalellipse.ellipseCenterPt,
+                            ellipseMajorAxis = originalellipse.ellipseMajorAxis,
+                            ellipseMinorAxis = originalellipse.ellipseMinorAxis,
+                            ellipseRotationAngle = originalellipse.ellipseRotationAngle,
+                            startParameter = StartAngle,
+                            endParameter = tEllipse1,
+                            type = 1
+                        };
+                        new_ellipses.Add(lastEllipse);
+                    }
+
+                }
+                else if (originalellipse.type == 1)
+                {
+                    // Elliptical arc, split into segments based on intersection points
+
+                    foreach (var (tCircle, tEllipse, pt) in ellipse_intersection_data)
+                    {
+                        // Create a new circular arc segment from startAngle to EndAngle
+                        ellipse_store newEllipse = new ellipse_store
+                        {
+                            ellipse_id = 0,
+                            ellipseCenterPt = originalellipse.ellipseCenterPt,
+                            ellipseMajorAxis = originalellipse.ellipseMajorAxis,
+                            ellipseMinorAxis = originalellipse.ellipseMinorAxis,
+                            ellipseRotationAngle = originalellipse.ellipseRotationAngle,
+                            startParameter = StartAngle,
+                            endParameter = tEllipse,
+                            type = 1
+                        };
+                        new_ellipses.Add(newEllipse);
+
+                        // Update startAngle for the next segment
+                        StartAngle = tEllipse;
+                    }
+
+                    // Add the last circular arc segment from the last intersection point to the original circle's end angle
+                    ellipse_store lastEllipse = new ellipse_store
                     {
                         ellipse_id = 0,
                         ellipseCenterPt = originalellipse.ellipseCenterPt,
@@ -1105,28 +1522,12 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                         ellipseMinorAxis = originalellipse.ellipseMinorAxis,
                         ellipseRotationAngle = originalellipse.ellipseRotationAngle,
                         startParameter = StartAngle,
-                        endParameter = tEllipse,
+                        endParameter = originalellipse.endParameter,
                         type = 1
                     };
-                    new_ellipses.Add(newEllipse);
+                    new_ellipses.Add(lastEllipse);
 
-                    // Update startAngle for the next segment
-                    StartAngle = tEllipse;
                 }
-
-                // Add the last circular arc segment from the last intersection point to the original circle's end angle
-                ellipse_store lastEllipse = new ellipse_store
-                {
-                    ellipse_id = 0,
-                    ellipseCenterPt = originalellipse.ellipseCenterPt,
-                    ellipseMajorAxis = originalellipse.ellipseMajorAxis,
-                    ellipseMinorAxis = originalellipse.ellipseMinorAxis,
-                    ellipseRotationAngle = originalellipse.ellipseRotationAngle,
-                    startParameter = StartAngle,
-                    endParameter = originalellipse.endParameter,
-                    type = 1
-                };
-                new_ellipses.Add(lastEllipse);
             }
 
 
@@ -1134,16 +1535,22 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             // Remove the original circles that have been split from the circle data
             foreach (var kvp in circleellipse_intersections)
             {
-                int circleID = kvp.Key;
-                circle_data.remove_circle(circleID);
+                if (kvp.Value.Count > 0)
+                {
+                    int circleID = kvp.Key;
+                    circle_data.remove_circle(circleID);
+                }
             }
 
 
             // Remove the original ellipses that have been split from the ellipse data
             foreach (var kvp in ellipsecircle_intersections)
             {
-                int ellipseId = kvp.Key;
-                ellipse_data.remove_ellipse(ellipseId);
+                if (kvp.Value.Count > 0)
+                {
+                    int ellipseId = kvp.Key;
+                    ellipse_data.remove_ellipse(ellipseId);
+                }
             }
 
 
@@ -1174,7 +1581,9 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         {
             // Perform ellipse-ellipse intersection and splitting
             // Ellipse - Ellipse Intersection and Splitting
-            
+
+            const double PT_TOL = 1e-6;  // Tolerance for deduplication of intersection points
+
             // Dictionary to store ellipse id and their corresponding intersecting param t values
             Dictionary<int, List<(double tSelf, double tOther, Vector2 point)>> ellipse_intersections =
                 new Dictionary<int, List<(double tSelf, double tOther, Vector2 point)>>();
@@ -1205,9 +1614,19 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
                     for (int k = 0; k < t1.Count; k++)
                     {
+
+                        (double t1, double t2, Vector2 point) hit = (t1[k], t2[k], pts[k]);
+
                         // For ellipse1, tSelf = t1[k]; for ellipse2, tSelf = t2[k].
-                        ellipse_intersections[ellipse1.ellipse_id].Add((t1[k], t2[k], pts[k]));
-                        ellipse_intersections[ellipse2.ellipse_id].Add((t2[k], t1[k], pts[k]));
+                        if (Math.Abs(hit.t1 - ellipse1.startParameter) > PT_TOL && Math.Abs(hit.t1 - ellipse1.endParameter) > PT_TOL)
+                        {
+                            ellipse_intersections[ellipse1.ellipse_id].Add((t1[k], t2[k], pts[k]));
+                        }
+
+                        if (Math.Abs(hit.t2 - ellipse2.startParameter) > PT_TOL && Math.Abs(hit.t2 - ellipse2.endParameter) > PT_TOL)
+                        {
+                            ellipse_intersections[ellipse2.ellipse_id].Add((t2[k], t1[k], pts[k]));
+                        }
                     }
 
                 }
@@ -1223,50 +1642,157 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                 int ellipseId = kvp.Key;
                 List<(double tSelf, double tOther, Vector2 point)> ellipse_intersection_data = kvp.Value;
 
+                // Skip processing if there are no intersections for this ellipse    
+                if (ellipse_intersection_data.Count == 0) continue;
+
+
                 ellipse_intersection_data.Sort((a, b) => a.tSelf.CompareTo(b.tSelf));
 
                 // Dedupe near-duplicate tLine within PT_TOL-equivalent in t space.
-                ellipse_intersection_data = DedupeByKey(ellipse_intersection_data, h => h.tParam1, tol: 1e-9);
+                ellipse_intersection_data = DedupeByKey(ellipse_intersection_data, h => h.tParam1, tol: PT_TOL);
 
                 // Get the original ellipse
                 ellipse_store originalEllipse = ellipse_data.ellipseMap[ellipseId];
-                double startAngle = originalEllipse.startParameter;
+                double StartAngle = originalEllipse.startParameter;
 
 
-                foreach (var (tSelf, tOther, pt) in ellipse_intersection_data)
+                if (originalEllipse.type == 0)
                 {
-                    new_ellipses.Add(new ellipse_store
+                    // Full ellipse, split into segments based on intersection points
+                    if (ellipse_intersection_data.Count == 1)
+                    {
+                        // Intersection at one point, split into two elliptical arcs
+                        var (tSelf, tOther, pt) = ellipse_intersection_data[0];
+
+                        double endAngle1 = tSelf + Math.PI;
+                        // Create the first elliptical arc segment from tSelf to endAngle1
+                        ellipse_store newEllipse1 = new ellipse_store
+                        {
+                            ellipse_id = 0,
+                            ellipseCenterPt = originalEllipse.ellipseCenterPt,
+                            ellipseMajorAxis = originalEllipse.ellipseMajorAxis,
+                            ellipseMinorAxis = originalEllipse.ellipseMinorAxis,
+                            ellipseRotationAngle = originalEllipse.ellipseRotationAngle,
+                            startParameter = tSelf,
+                            endParameter = endAngle1,
+                            type = 1
+                        };
+                        new_ellipses.Add(newEllipse1);
+
+                        // Create the second elliptical arc segment from endAngle1 to tSelf
+                        ellipse_store newEllipse2 = new ellipse_store
+                        {
+                            ellipse_id = 0,
+                            ellipseCenterPt = originalEllipse.ellipseCenterPt,
+                            ellipseMajorAxis = originalEllipse.ellipseMajorAxis,
+                            ellipseMinorAxis = originalEllipse.ellipseMinorAxis,
+                            ellipseRotationAngle = originalEllipse.ellipseRotationAngle,
+                            startParameter = endAngle1,
+                            endParameter = tSelf,
+                            type = 1
+                        };
+                        new_ellipses.Add(newEllipse2);
+
+                    }
+                    else
+                    {
+                        var (tSelf1, tOther1, pt1) = ellipse_intersection_data[0];
+                        StartAngle = tSelf1;
+
+                        for (int i = 1; i < ellipse_intersection_data.Count; i++)
+                        {
+                            var (tSelf2, tOther2, pt2) = ellipse_intersection_data[i];
+
+                            // Create a new elliptical arc segment from startAngle to tEllipse2
+                            ellipse_store newEllipse = new ellipse_store
+                            {
+                                ellipse_id = 0,
+                                ellipseCenterPt = originalEllipse.ellipseCenterPt,
+                                ellipseMajorAxis = originalEllipse.ellipseMajorAxis,
+                                ellipseMinorAxis = originalEllipse.ellipseMinorAxis,
+                                ellipseRotationAngle = originalEllipse.ellipseRotationAngle,
+                                startParameter = StartAngle,
+                                endParameter = tSelf2,
+                                type = 1
+                            };
+                            new_ellipses.Add(newEllipse);
+
+                            // Update startAngle for the next segment
+                            StartAngle = tSelf2;
+                        }
+
+                        // Last segment from last intersection point to first intersection point
+                        ellipse_store lastEllipse = new ellipse_store
+                        {
+                            ellipse_id = 0,
+                            ellipseCenterPt = originalEllipse.ellipseCenterPt,
+                            ellipseMajorAxis = originalEllipse.ellipseMajorAxis,
+                            ellipseMinorAxis = originalEllipse.ellipseMinorAxis,
+                            ellipseRotationAngle = originalEllipse.ellipseRotationAngle,
+                            startParameter = StartAngle,
+                            endParameter = tSelf1,
+                            type = 1
+                        };
+                        new_ellipses.Add(lastEllipse);
+                    }
+
+                }
+                else if (originalEllipse.type == 1)
+                {
+                    // Elliptical arc, split into segments based on intersection points
+
+                    foreach (var (tSelf, tOther, pt) in ellipse_intersection_data)
+                    {
+                        // Create a new circular arc segment from startAngle to EndAngle
+                        ellipse_store newEllipse = new ellipse_store
+                        {
+                            ellipse_id = 0,
+                            ellipseCenterPt = originalEllipse.ellipseCenterPt,
+                            ellipseMajorAxis = originalEllipse.ellipseMajorAxis,
+                            ellipseMinorAxis = originalEllipse.ellipseMinorAxis,
+                            ellipseRotationAngle = originalEllipse.ellipseRotationAngle,
+                            startParameter = StartAngle,
+                            endParameter = tSelf,
+                            type = 1
+                        };
+                        new_ellipses.Add(newEllipse);
+
+                        // Update startAngle for the next segment
+                        StartAngle = tSelf;
+                    }
+
+                    // Add the last circular arc segment from the last intersection point to the original circle's end angle
+                    ellipse_store lastEllipse = new ellipse_store
                     {
                         ellipse_id = 0,
                         ellipseCenterPt = originalEllipse.ellipseCenterPt,
                         ellipseMajorAxis = originalEllipse.ellipseMajorAxis,
                         ellipseMinorAxis = originalEllipse.ellipseMinorAxis,
-                        startParameter = startAngle,
-                        endParameter = tSelf,
+                        ellipseRotationAngle = originalEllipse.ellipseRotationAngle,
+                        startParameter = StartAngle,
+                        endParameter = originalEllipse.endParameter,
                         type = 1
-                    });
+                    };
+                    new_ellipses.Add(lastEllipse);
 
-                    startAngle = tSelf;
                 }
 
-                new_ellipses.Add(new ellipse_store
-                {
-                    ellipse_id = 0,
-                    ellipseCenterPt = originalEllipse.ellipseCenterPt,
-                    ellipseMajorAxis = originalEllipse.ellipseMajorAxis,
-                    ellipseMinorAxis = originalEllipse.ellipseMinorAxis,
-                    startParameter = startAngle,
-                    endParameter = originalEllipse.endParameter,
-                    type = 1
-                });
             }
 
             // Remove the original ellipses that were split (one removal per ellipse).
-            foreach (int ellipseId in ellipse_intersections.Keys)
-                ellipse_data.remove_ellipse(ellipseId);
+            foreach (var kvp in ellipse_intersections)
+            {
+                if (kvp.Value.Count > 0)
+                {
+                    int ellipseId = kvp.Key;
+                    ellipse_data.remove_ellipse(ellipseId);
+                }
+            }
+                
 
             // Re-add pieces with fresh ids.
             HashSet<int> ellipse_id_list = new HashSet<int>(ellipse_data.ellipseMap.Keys);
+
             foreach (var newEllipse in new_ellipses)
             {
                 int newId = GetUniqueId(ellipse_id_list);
@@ -1625,10 +2151,9 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             var tEllipseList = new List<double>();
             var pointsList = new List<Vector2>();
 
-            double ellipseRotationAngle_rad = ellipseRotationAngle * (Math.PI / 180.0);
 
             int n = SolveLineEllipse(start, end, center, MajorAxis, MinorAxis, 
-                (float)ellipseRotationAngle_rad, out double t0, out double t1);
+                ellipseRotationAngle, out double t0, out double t1);
 
             if (n == 0)
             {
@@ -1640,18 +2165,28 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             }
 
             Vector2 d = end - start;
+            const double TWO_PI = 2.0 * Math.PI;
+            const double ANG_EPS = 1e-6;   // angular tolerance, radians
 
-            double startAngle_rad = startAngle * (Math.PI / 180.0);
-            double endAngle_rad = endAngle * (Math.PI / 180.0);
+            double rawSweep = (double)endAngle - (double)startAngle;
 
-            // Sweep in [0, 2π]. Handles wrap-around arcs and full ellipses.
-            double sweep = endAngle_rad - startAngle_rad;
-            if (sweep < 0) sweep += 2.0 * Math.PI;
+            double sweep;
+            if (Math.Abs(rawSweep) >= TWO_PI - ANG_EPS)
+            {
+                // One full turn (or more) — a closed loop.
+                sweep = TWO_PI;
+            }
+            else
+            {     
+                // Sweep in [0, 2π]. Handles wrap-around arcs and full ellipses.
+                sweep = rawSweep % TWO_PI; // (-2π, 2π)
+                if (sweep <= 0.0) sweep += TWO_PI;// (0, 2π]
+            }
 
-            double cosR = Math.Cos(ellipseRotationAngle_rad);
-            double sinR = Math.Sin(ellipseRotationAngle_rad);
-            const double angleEps = 1e-6;
 
+            double cosR = Math.Cos(ellipseRotationAngle);
+            double sinR = Math.Sin(ellipseRotationAngle);
+         
             void TryHit(double t)
             {
                 if (t < -1e-12 || t > 1.0 + 1e-12) return;
@@ -1670,10 +2205,18 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
                 // Eccentric anomaly (native ellipse parameter).
                 double theta = Math.Atan2(vLocal / MinorAxis, uLocal / MajorAxis);
-                double thetaUnrolled = startAngle_rad + NormalizeCCW(theta - startAngle_rad);
 
-                if (thetaUnrolled < startAngle_rad - angleEps) return;
-                if (thetaUnrolled > startAngle_rad + sweep + angleEps) return;
+                // Relative angle from start, wrapped CCW into [0, 2π).
+                double rel = theta - (double)startAngle;
+                rel -= TWO_PI * Math.Floor(rel / TWO_PI);
+
+                // Outside the arc's CCW extent?
+                if (rel > sweep + ANG_EPS) return;
+
+                double thetaUnrolled = (double)startAngle + rel;
+
+                if (thetaUnrolled < (double)startAngle - ANG_EPS) return;
+                if (thetaUnrolled > (double)startAngle + sweep + ANG_EPS) return;
 
                 // For the shared point, use P_line directly. P_line is on the ellipse
                 // (up to double-precision rounding), and the ellipse's PointAt would
@@ -1764,20 +2307,37 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
 
         // Arc convention: CCW sweep from startAngle to endAngle, radians, [0, 2π).
-        private static bool AngleInArc(double angle, double startAngle, double endAngle, double eps = 1e-9)
+        private static bool AngleInArc(double angle, double startAngle, double endAngle)
         {
-            double twoPi = 2.0 * Math.PI;
-            angle = ((angle % twoPi) + twoPi) % twoPi;
-            startAngle = ((startAngle % twoPi) + twoPi) % twoPi;
-            endAngle = ((endAngle % twoPi) + twoPi) % twoPi;
+            const double TWO_PI = 2.0 * Math.PI;
+            const double ANG_EPS = 1e-6;   // angular tolerance, radians
 
-            double sweep = endAngle - startAngle;
-            if (sweep < 0) sweep += twoPi;
-            if (sweep < eps) return false;              // zero-sweep arc (use circle routine)
+            angle = ((angle % TWO_PI) + TWO_PI) % TWO_PI;
+            startAngle = ((startAngle % TWO_PI) + TWO_PI) % TWO_PI;
+            endAngle = ((endAngle % TWO_PI) + TWO_PI) % TWO_PI;
+
+
+            double rawsweep = (double)endAngle - (double)startAngle;
+            double sweep;
+            if (Math.Abs(rawsweep) >= TWO_PI - ANG_EPS)
+            {
+                // One full turn (or more) — a closed loop.
+                sweep = TWO_PI;
+            }
+            else
+            {
+                sweep = rawsweep % TWO_PI; // (-2π, 2π)
+                if (sweep <= 0.0) sweep += TWO_PI;// (0, 2π]
+            }
+
+
+            //double sweep = endAngle - startAngle;
+            //if (sweep < 0) sweep += twoPi;
+            //if (sweep < eps) return false;              // zero-sweep arc (use circle routine)
 
             double rel = angle - startAngle;
-            if (rel < 0) rel += twoPi;
-            return rel <= sweep + eps;
+            if (rel < 0) rel += TWO_PI;
+            return rel <= sweep + ANG_EPS;
         }
 
 
@@ -1790,6 +2350,8 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             out List<Vector2> pts)
         {
 
+            const double PT_TOL = 1e-6;   // tolerance for deduping near-duplicate points
+
             // Local lists — these are what TryHit appends to.
             var tCircle1 = new List<double>();
             var tCircle2 = new List<double>();
@@ -1799,7 +2361,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             double dcx = center2.X - center1.X, dcy = center2.Y - center1.Y;
             double dc = Math.Sqrt(dcx * dcx + dcy * dcy);
 
-            if (dc < 1e-9 && Math.Abs(radius1 - radius2) < 1e-9)
+            if (dc < PT_TOL && Math.Abs(radius1 - radius2) < PT_TOL)
             {
                 // Coincident circles are unsupported; deduplicate upstream.
                 t1 = tCircle1;
@@ -1810,30 +2372,46 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
             if (!TryIntersectTwoCircles(center1, radius1, center2, radius2,
                                         out Vector2 p0, out Vector2 p1,
-                                        out bool hasSecond, 1e-9))
+                                        out bool hasSecond, PT_TOL))
             {
                 t1 = tCircle1;
                 t2 = tCircle2;
                 pts = pointsList;
                 return;
             }
-                
+
+            const double TWO_PI = 2.0 * Math.PI;
+            const double ANG_EPS = 1e-6;   // angular tolerance, radians
+
             // Arc sweeps (CCW, in [0, 2π]).
-            double startAngle1_rad = startAngle1 * (Math.PI / 180.0);
-            double endAngle1_rad = endAngle1 * (Math.PI / 180.0);
+            double rawsweep1 = (double)endAngle1 - (double)startAngle1;
+            double sweep1;
+            if (Math.Abs(rawsweep1) >= TWO_PI - ANG_EPS)
+            {
+                // One full turn (or more) — a closed loop.
+                sweep1 = TWO_PI;
+            }
+            else
+            {
+                sweep1 = rawsweep1 % TWO_PI; // (-2π, 2π)
+                if (sweep1 <= 0.0) sweep1 += TWO_PI;// (0, 2π]
+            }
 
 
-            double sweep1 = endAngle1_rad - startAngle1_rad;
-            if (sweep1 < 0) sweep1 += 2.0 * Math.PI;
+            double rawsweep2 = (double)endAngle2 - (double)startAngle2;
+            double sweep2;
+            if (Math.Abs(rawsweep2) >= TWO_PI - ANG_EPS)
+            {
+                // One full turn (or more) — a closed loop.
+                sweep2 = TWO_PI;
+            }
+            else
+            {
+                sweep2 = rawsweep2 % TWO_PI; // (-2π, 2π)
+                if (sweep2 <= 0.0) sweep2 += TWO_PI;// (0, 2π]
+            }
 
 
-            double startAngle2_rad = startAngle2 * (Math.PI / 180.0);
-            double endAngle2_rad = endAngle2 * (Math.PI / 180.0);
-
-            double sweep2 = endAngle2_rad - startAngle2_rad;
-            if (sweep2 < 0) sweep2 += 2.0 * Math.PI;
-
-            const double angleEps = 1e-6;
 
             void TryHit(Vector2 p)
             {
@@ -1841,12 +2419,12 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                 double absAngle2 = PointAngle(p, Vector2.Zero, 0.0,  center2);
 
                 // Filter: must be within both arcs (AngleInArc handles wrap-around).
-                if (!AngleInArc(absAngle1, startAngle1_rad, startAngle1_rad + sweep1, angleEps)) return;
-                if (!AngleInArc(absAngle2, startAngle2_rad, startAngle2_rad + sweep2, angleEps)) return;
+                if (!AngleInArc(absAngle1, startAngle1, startAngle1 + sweep1)) return;
+                if (!AngleInArc(absAngle2, startAngle2, startAngle2 + sweep2)) return;
 
                 // Native (unrolled) parameter for each circle.
-                double native1 = startAngle1_rad + NormalizeCCW(absAngle1 - startAngle1_rad);
-                double native2 = startAngle2_rad + NormalizeCCW(absAngle2 - startAngle2_rad);
+                double native1 = startAngle1 + NormalizeCCW(absAngle1 - startAngle1);
+                double native2 = startAngle2 + NormalizeCCW(absAngle2 - startAngle2);
 
                 tCircle1.Add(native1);
                 tCircle2.Add(native2);
@@ -1874,13 +2452,13 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         /// </summary>
         private static List<double> SolveCircleEllipse(
             Vector2 circleCenter, double circleRadius,
-            Vector2 ellipseCenter, double a, double b, double rotation_rad,
+            Vector2 ellipseCenter, double a, double b, double rotation,
             double eps = 1e-9)
         {
             var hits = new List<double>();
             if (circleRadius < eps || a < eps || b < eps) return hits;
 
-            double cosT = Math.Cos(rotation_rad), sinT = Math.Sin(rotation_rad);
+            double cosT = Math.Cos(rotation), sinT = Math.Sin(rotation);
             double ux = cosT, uy = sinT;
             double vx = -sinT, vy = cosT;
 
@@ -1967,45 +2545,61 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             out List<double> ellipse_intersection_param_u,
             out List<Vector2> intersection_points)
         {
+            
+            const double PT_TOL = 1e-6;   // tolerance for deduping near-duplicate points
 
             // Local lists — these are what TryHit appends to.
             var tCircle = new List<double>();
             var tEllipse = new List<double>();
             var pointsList = new List<Vector2>();
 
-
-            double ellipseRotationAngle_rad = ellipseRotationAngle * (Math.PI / 180.0);
-
             var thetas = SolveCircleEllipse(
                 circleCenter, circleRadius,
-                ellipseCenter, ellipseMajorAxis, ellipseMinorAxis, ellipseRotationAngle_rad);
+                ellipseCenter, ellipseMajorAxis, ellipseMinorAxis, ellipseRotationAngle, PT_TOL);
 
             // Sweeps (CCW).
-            double circleStartAngle_rad = circleStartAngle * (Math.PI / 180.0);
-            double circleEndAngle_rad = circleEndAngle * (Math.PI / 180.0);
-
-            double sweepCircle = circleEndAngle_rad - circleStartAngle_rad;
-            if (sweepCircle < 0) sweepCircle += 2.0 * Math.PI;
+            const double TWO_PI = 2.0 * Math.PI;
+            const double ANG_EPS = 1e-6;   // angular tolerance, radians
 
 
-            double ellipseStartParameter_rad = ellipseStartParameter * (Math.PI / 180.0);
-            double ellipseEndParameter_rad = ellipseEndParameter * (Math.PI / 180.0);
+            double rawsweepCircle = (double)circleEndAngle - (double)circleStartAngle;
+            double sweepCircle;
+            if (Math.Abs(rawsweepCircle) >= TWO_PI - ANG_EPS)
+            {
+                // One full turn (or more) — a closed loop.
+                sweepCircle = TWO_PI;
+            }
+            else
+            {
+                sweepCircle = rawsweepCircle % TWO_PI; // (-2π, 2π)
+                if (sweepCircle <= 0.0) sweepCircle += TWO_PI;// (0, 2π]
+            }
 
-            double sweepEllipse = ellipseEndParameter_rad - ellipseStartParameter_rad;
-            if (sweepEllipse < 0) sweepEllipse += 2.0 * Math.PI;
+
+            double rawsweepEllipse = (double)ellipseEndParameter - (double)ellipseStartParameter;
+            double sweepEllipse;
+            if (Math.Abs(rawsweepEllipse) >= TWO_PI - ANG_EPS)
+            {
+                // One full turn (or more) — a closed loop.
+                sweepEllipse = TWO_PI;
+            }
+            else
+            {
+                sweepEllipse = rawsweepEllipse % TWO_PI; // (-2π, 2π)
+                if (sweepEllipse <= 0.0) sweepEllipse += TWO_PI;// (0, 2π]
+            }
 
 
-            double cosR = Math.Cos(ellipseRotationAngle_rad), sinR = Math.Sin(ellipseRotationAngle_rad);
+            double cosR = Math.Cos(ellipseRotationAngle), sinR = Math.Sin(ellipseRotationAngle);
             double ux = cosR, uy = sinR;
             double vx = -sinR, vy = cosR;
 
-            const double angleEps = 1e-6;
 
             foreach (double theta in thetas)
             {
                 // Circle filter and native parameter.
-                double nativeCircle = circleStartAngle_rad + NormalizeCCW(theta - circleStartAngle_rad);
-                if (nativeCircle > circleStartAngle_rad + sweepCircle + angleEps) continue;
+                double nativeCircle = circleStartAngle + NormalizeCCW(theta - circleStartAngle);
+                if (nativeCircle > circleStartAngle + sweepCircle + ANG_EPS) continue;
 
                 double px = circleCenter.X + circleRadius * Math.Cos(theta);
                 double py = circleCenter.Y + circleRadius * Math.Sin(theta);
@@ -2015,10 +2609,10 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                 double pu = ex * ux + ey * uy;
                 double pv = ex * vx + ey * vy;
                 double ang = Math.Atan2(pv / ellipseMinorAxis, pu / ellipseMajorAxis);
-                if (ang < 0) ang += 2.0 * Math.PI;
+                if (ang < 0) ang += TWO_PI;
 
-                double nativeEllipse = ellipseStartParameter_rad + NormalizeCCW(ang - ellipseStartParameter_rad);
-                if (nativeEllipse > ellipseStartParameter_rad + sweepEllipse + angleEps) continue;
+                double nativeEllipse = ellipseStartParameter + NormalizeCCW(ang - ellipseStartParameter);
+                if (nativeEllipse > ellipseStartParameter + sweepEllipse + ANG_EPS) continue;
 
                 // Ellipse point at nativeEllipse (for shared midpoint).
                 double ePx = ellipseCenter.X + ellipseMajorAxis * Math.Cos(nativeEllipse) * ux
@@ -2176,6 +2770,9 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                                              out List<double> t1, out List<double> t2,
                                              out List<Vector2> pts)
         {
+
+            const double PT_TOL = 1e-6;   // tolerance for deduping near-duplicate points
+
             // Local lists — these are what TryHit appends to.
             var tEllipse1 = new List<double>();
             var tEllipse2 = new List<double>();
@@ -2183,7 +2780,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
             var us = SolveEllipseEllipse(
                 center1, a1, b1, rotation1,
-                center2, a2, b2, rotation2);
+                center2, a2, b2, rotation2, PT_TOL);
 
             if (us.Count == 0)
             {
@@ -2202,18 +2799,41 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             double u2x = cos2, u2y = sin2, v2x = -sin2, v2y = cos2;
 
             // Sweeps.
-            double sweep1 = endParam1 - startParam1;
-            if (sweep1 < 0) sweep1 += 2.0 * Math.PI;
-            double sweep2 = endParam2 - startParam2;
-            if (sweep2 < 0) sweep2 += 2.0 * Math.PI;
+            const double TWO_PI = 2.0 * Math.PI;
+            const double ANG_EPS = 1e-6;   // angular tolerance, radians
 
-            const double angleEps = 1e-6;
+            double rawsweep1 = (double)endParam1 - (double)startParam1;
+            double sweep1;
+            if (Math.Abs(rawsweep1) >= TWO_PI - ANG_EPS)
+            {
+                // One full turn (or more) — a closed loop.
+                sweep1 = TWO_PI;
+            }
+            else
+            {
+                sweep1 = rawsweep1 % TWO_PI; // (-2π, 2π)
+                if (sweep1 <= 0.0) sweep1 += TWO_PI;// (0, 2π]
+            }
+
+            double rawsweep2 = (double)endParam2 - (double)startParam2;
+            double sweep2;
+            if (Math.Abs(rawsweep2) >= TWO_PI - ANG_EPS)
+            {
+                // One full turn (or more) — a closed loop.
+                sweep2 = TWO_PI;
+            }
+            else
+            {
+                sweep2 = rawsweep2 % TWO_PI; // (-2π, 2π)
+                if (sweep2 <= 0.0) sweep2 += TWO_PI;// (0, 2π]
+            }
+
 
             foreach (double u in us)
             {
                 // Ellipse-1 native parameter (unrolled).
                 double nativeU1 = startParam1 + NormalizeCCW(u - startParam1);
-                if (nativeU1 > startParam1 + sweep1 + angleEps) continue;
+                if (nativeU1 > startParam1 + sweep1 + ANG_EPS) continue;
 
                 double px = center1.X + a1 * Math.Cos(u) * u1x + b1 * Math.Sin(u) * v1x;
                 double py = center1.Y + a1 * Math.Cos(u) * u1y + b1 * Math.Sin(u) * v1y;
@@ -2223,10 +2843,10 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                 double pu = ex * u2x + ey * u2y;
                 double pv = ex * v2x + ey * v2y;
                 double ang = Math.Atan2(pv / b2, pu / a2);
-                if (ang < 0) ang += 2.0 * Math.PI;
+                if (ang < 0) ang += TWO_PI;
 
                 double nativeU2 = startParam2 + NormalizeCCW(ang - startParam2);
-                if (nativeU2 > startParam2 + sweep2 + angleEps) continue;
+                if (nativeU2 > startParam2 + sweep2 + ANG_EPS) continue;
 
                 // Ellipse-2 point at nativeU2 (for shared midpoint).
                 double px2 = center2.X + a2 * Math.Cos(nativeU2) * u2x + b2 * Math.Sin(nativeU2) * v2x;

@@ -191,16 +191,11 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             _nodeVBO.ClearVertexBuffer();
             _nodeVBO.AppendVertexBuffer(node_vertices.ToArray());
 
-
-
-        }
-
-
-        public void update_labels(float geom_size)
-        {
+            //__________________________________________________________________________________________________________________
             float font_size = 14.0f;
 
-            float font_scale = geom_size * 0.01f * (font_size / 12.0f) * 0.025f;
+            float font_scale = gvariables_static.geom_size * 0.01f * (font_size / 12.0f) * 0.025f;
+            float pointSize = gvariables_static.geom_size * gvariables_static.PointSize * 0.5f;
 
             //______________________________________________________________
             // Create the node id labels
@@ -209,8 +204,8 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             foreach (var node in nodeMap)
             {
                 string labelText = node.Key.ToString();
-                Vector2 labelPosition = node.Value + new Vector2(gvariables_static.PointSize + 2.0f * labelText.Length * font_scale, 
-                    gvariables_static.PointSize); // Offset the label position
+                Vector2 labelPosition = node.Value + new Vector2(pointSize + 2.0f * labelText.Length * font_scale,
+                    pointSize); // Offset the label position
                 Vector3 labelColor = gvariables_static.ColorUtils.get_PtColor();
 
                 node_labels.add_label(node.Key, labelText, labelPosition, labelColor);
@@ -219,7 +214,6 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             node_labels.update_buffer(gvariables_static.geom_size);
 
         }
-
 
 
         public void clear_nodes()
@@ -320,10 +314,13 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         private void get_node_buffers(ref List<float> node_vertices, ref List<int> node_indices)
         {
             int t_id = 0;
+            float pointSize = gvariables_static.geom_size * gvariables_static.PointSize * 0.5f;
+
+
             foreach (Vector2 nodePt in nodeMap.Values)
             {
                 // Sector Start point
-                Vector2 startPt = new Vector2(nodePt.X + gvariables_static.PointSize, nodePt.Y);    
+                Vector2 startPt = new Vector2(nodePt.X + pointSize, nodePt.Y);    
 
 
                 for (int i = 1; i < CIRCLE_VERTEX_COUNT + 1; i++)
@@ -332,8 +329,8 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                     int i_step = i % CIRCLE_VERTEX_COUNT;
 
                     float angle = ((2.0f * (float)Math.PI * i_step) / CIRCLE_VERTEX_COUNT);
-                    float x = nodePt.X + gvariables_static.PointSize * (float)Math.Cos(angle);
-                    float y = nodePt.Y + gvariables_static.PointSize * (float)Math.Sin(angle);
+                    float x = nodePt.X + pointSize * (float)Math.Cos(angle);
+                    float y = nodePt.Y + pointSize * (float)Math.Sin(angle);
 
                     Vector2 endPt = new Vector2(x, y);
 

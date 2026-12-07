@@ -307,6 +307,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         {
             int t_id = 0;
             double x_loc = 0.0, y_loc = 0.0;
+            float line_thickness = gvariables_static.geom_size * gvariables_static.LineThickness * 0.5f;
 
             foreach (circle_store circle in circleMap.Values)
             {
@@ -356,8 +357,8 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                         Vector2 perpendicular_endPt = new Vector2(-normalizedDir_endPt.Y, normalizedDir_endPt.X);
 
                         // 3. Offset the start and end points by half the line width in the direction of the perpendicular vector
-                        Vector2 startoffset = perpendicular_startPt * (gvariables_static.LineThickness * 0.5f);
-                        Vector2 endoffset = perpendicular_endPt * (gvariables_static.LineThickness * 0.5f);
+                        Vector2 startoffset = perpendicular_startPt * line_thickness;
+                        Vector2 endoffset = perpendicular_endPt * line_thickness;
 
                         // 4. Generate te 4 corner points of the quad representing the line segment
                         Vector2 tl = startPt + startoffset; // Top-left
@@ -467,8 +468,8 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                         Vector2 perpendicular_endPt = new Vector2(-normalizedDir_endPt.Y, normalizedDir_endPt.X);
 
                         // 3. Offset the start and end points by half the line width in the direction of the perpendicular vector
-                        Vector2 startoffset = perpendicular_startPt * (gvariables_static.LineThickness / 2.0f);
-                        Vector2 endoffset = perpendicular_endPt * (gvariables_static.LineThickness / 2.0f);
+                        Vector2 startoffset = perpendicular_startPt * line_thickness;
+                        Vector2 endoffset = perpendicular_endPt * line_thickness;
 
                         // 4. Generate te 4 corner points of the quad representing the line segment
                         Vector2 tl = startPt + startoffset; // Top-left

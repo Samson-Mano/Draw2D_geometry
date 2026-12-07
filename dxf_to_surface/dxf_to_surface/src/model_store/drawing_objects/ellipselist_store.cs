@@ -285,27 +285,9 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
             get_ellipse_buffers(ref ellipselinesegment_vertices, ref ellipselinesegment_indices);
 
-
-            //// Set the line index buffers
-            //int t_id = 0;
-            //foreach (var ellipse in ellipseMap)
-            //{
-            //    get_ellipse_index_buffer(ellipse.Value, ref ellipselinesegment_indices, ref t_id);
-            //}
-
             // Update the index buffer
             _ellipseIBO.ClearIndexBuffer();
             _ellipseIBO.AppendIndexBuffer(ellipselinesegment_indices.ToArray());
-
-
-
-            //// Set the line vertex buffers
-            //foreach (var ellipse in ellipseMap)
-            //{
-            //    // Add vertex buffers
-            //    get_ellipse_vertex_buffer(ellipse.Value, ref ellipselinesegment_vertices);
-            //}
-
 
             // Update the vertex buffer
             _ellipseVBO.ClearVertexBuffer();
@@ -401,6 +383,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         {
             int t_id = 0;
             double x_loc = 0.0, y_loc = 0.0;
+            float line_thickness = gvariables_static.geom_size * gvariables_static.LineThickness * 0.5f;
 
             foreach (ellipse_store ellipse in ellipseMap.Values)
             {
@@ -467,8 +450,8 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                         Vector2 perpendicular_endPt = new Vector2(-normalizedDir_endPt.Y, normalizedDir_endPt.X);
 
                         // 3. Offset the start and end points by half the line width in the direction of the perpendicular vector
-                        Vector2 startoffset = perpendicular_startPt * (gvariables_static.LineThickness * 0.5f);
-                        Vector2 endoffset = perpendicular_endPt * (gvariables_static.LineThickness * 0.5f);
+                        Vector2 startoffset = perpendicular_startPt * line_thickness;
+                        Vector2 endoffset = perpendicular_endPt * line_thickness;
 
                         // 4. Generate te 4 corner points of the quad representing the line segment
                         Vector2 tl = startPt + startoffset; // Top-left
@@ -602,8 +585,8 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                         Vector2 perpendicular_endPt = new Vector2(-normalizedDir_endPt.Y, normalizedDir_endPt.X);
 
                         // 3. Offset the start and end points by half the line width in the direction of the perpendicular vector
-                        Vector2 startoffset = perpendicular_startPt * (gvariables_static.LineThickness * 0.5f);
-                        Vector2 endoffset = perpendicular_endPt * (gvariables_static.LineThickness * 0.5f);
+                        Vector2 startoffset = perpendicular_startPt * line_thickness;
+                        Vector2 endoffset = perpendicular_endPt * line_thickness;
 
                         // 4. Generate te 4 corner points of the quad representing the line segment
                         Vector2 tl = startPt + startoffset; // Top-left

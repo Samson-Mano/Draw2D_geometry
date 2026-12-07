@@ -530,7 +530,7 @@ namespace dxf_to_surface.src.events_handler
             }
 
             drawingData.line_data.getModelScalingPoints(ref nodePtsList);
-            drawingData.line_data.UpdateBuffers();
+            // drawingData.line_data.UpdateBuffers();
 
             //___________________________________________________________________________________
 
@@ -551,7 +551,7 @@ namespace dxf_to_surface.src.events_handler
             }
 
             drawingData.circle_data.getModelScalingPoints(ref nodePtsList);
-            drawingData.circle_data.UpdateBuffers();
+            // drawingData.circle_data.UpdateBuffers();
 
             //___________________________________________________________________________________
 
@@ -573,7 +573,7 @@ namespace dxf_to_surface.src.events_handler
             }
 
             drawingData.ellipse_data.getModelScalingPoints(ref nodePtsList);
-            drawingData.ellipse_data.UpdateBuffers();
+            // drawingData.ellipse_data.UpdateBuffers();
 
             //___________________________________________________________________________________
 
@@ -607,11 +607,11 @@ namespace dxf_to_surface.src.events_handler
             }
 
             drawingData.spline_data.getModelScalingPoints(ref nodePtsList);
-            drawingData.spline_data.UpdateBuffers();
+            // drawingData.spline_data.UpdateBuffers();
 
 
-            // Create the regions
-            drawingData.create_regions();
+            // // Create the regions
+            // drawingData.create_regions();
 
 
             //___________________________________________________________________________________

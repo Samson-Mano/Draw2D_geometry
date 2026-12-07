@@ -134,8 +134,8 @@ namespace dxf_to_surface.src.model_store
             // update the global static value
             gvariables_static.geom_size = this.geom_bounds.Length;
 
+            drawing_data.create_regions();
 
-            drawing_data.update_labels(gvariables_static.geom_size);
 
             //fe_data.set_meshdrawing_data();
 

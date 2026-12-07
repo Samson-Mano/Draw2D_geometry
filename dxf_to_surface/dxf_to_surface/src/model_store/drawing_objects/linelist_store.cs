@@ -250,6 +250,8 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         private void get_line_buffers(ref List<float> line_vertices, ref List<int> line_indices)
         {
             int t_id = 0;
+            float line_thickness = gvariables_static.geom_size * gvariables_static.LineThickness * 0.5f;
+
             foreach (line_store line in lineMap.Values)
             {
                 // Get the start and end points of the line
@@ -264,7 +266,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                 Vector2 perpendicular = new Vector2(-normalizedDir.Y, normalizedDir.X);
 
                 // 3. Offset the distance (half distance) along the perpendicular vector to create a "thick" line
-                Vector2 offset = perpendicular * (gvariables_static.LineThickness * 0.5f);
+                Vector2 offset = perpendicular * line_thickness;
 
                 // 4. Generate hte 4 corner points of our thick line quad container
                 Vector2 tl = startPt + offset; // Top-left corner
