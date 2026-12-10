@@ -38,8 +38,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
 
 
-        public planargraph_store(
-            linelist_store line_data,
+        public planargraph_store(linelist_store line_data,
             circlelist_store circle_data,
             ellipselist_store ellipse_data,
             splinelist_store spline_data)

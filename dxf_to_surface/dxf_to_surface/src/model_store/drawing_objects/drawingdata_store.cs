@@ -82,7 +82,9 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             
             create_node_data();
 
-            // planargraph_store planargraph = new planargraph_store(line_data, circle_data, ellipse_data, spline_data);
+            planargraph_store planargraph = new planargraph_store(line_data, circle_data, ellipse_data, spline_data);
+
+
 
 
         }

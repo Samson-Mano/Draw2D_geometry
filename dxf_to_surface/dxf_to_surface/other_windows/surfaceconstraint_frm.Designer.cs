@@ -51,7 +51,7 @@
             this.circleSelectionToolStripMenuItem});
             this.menuStrip1.Location = new System.Drawing.Point(0, 0);
             this.menuStrip1.Name = "menuStrip1";
-            this.menuStrip1.Size = new System.Drawing.Size(1199, 38);
+            this.menuStrip1.Size = new System.Drawing.Size(689, 28);
             this.menuStrip1.TabIndex = 7;
             this.menuStrip1.Text = "menuStrip1";
             // 
@@ -60,14 +60,14 @@
             this.rectangleSelectionToolStripMenuItem.Checked = true;
             this.rectangleSelectionToolStripMenuItem.CheckState = System.Windows.Forms.CheckState.Checked;
             this.rectangleSelectionToolStripMenuItem.Name = "rectangleSelectionToolStripMenuItem";
-            this.rectangleSelectionToolStripMenuItem.Size = new System.Drawing.Size(154, 34);
+            this.rectangleSelectionToolStripMenuItem.Size = new System.Drawing.Size(154, 24);
             this.rectangleSelectionToolStripMenuItem.Text = "Rectangle Selection";
             this.rectangleSelectionToolStripMenuItem.Click += new System.EventHandler(this.rectangleSelectionToolStripMenuItem_Click);
             // 
             // circleSelectionToolStripMenuItem
             // 
             this.circleSelectionToolStripMenuItem.Name = "circleSelectionToolStripMenuItem";
-            this.circleSelectionToolStripMenuItem.Size = new System.Drawing.Size(125, 34);
+            this.circleSelectionToolStripMenuItem.Size = new System.Drawing.Size(125, 24);
             this.circleSelectionToolStripMenuItem.Text = "Circle Selection";
             this.circleSelectionToolStripMenuItem.Click += new System.EventHandler(this.circleSelectionToolStripMenuItem_Click);
             // 
@@ -91,7 +91,7 @@
             this.dataGridView_surfacedata.ReadOnly = true;
             this.dataGridView_surfacedata.RowHeadersWidth = 51;
             this.dataGridView_surfacedata.RowTemplate.Height = 24;
-            this.dataGridView_surfacedata.Size = new System.Drawing.Size(935, 526);
+            this.dataGridView_surfacedata.Size = new System.Drawing.Size(665, 544);
             this.dataGridView_surfacedata.TabIndex = 8;
             // 
             // Column_surfaceids
@@ -146,15 +146,18 @@
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(11F, 20F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            this.ClientSize = new System.Drawing.Size(959, 578);
+            this.ClientSize = new System.Drawing.Size(689, 596);
             this.Controls.Add(this.dataGridView_surfacedata);
             this.Controls.Add(this.menuStrip1);
             this.Font = new System.Drawing.Font("Verdana", 10.2F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.Icon = ((System.Drawing.Icon)(resources.GetObject("$this.Icon")));
             this.Margin = new System.Windows.Forms.Padding(4);
+            this.MaximumSize = new System.Drawing.Size(880, 900);
+            this.MinimumSize = new System.Drawing.Size(880, 500);
             this.Name = "surfaceconstraint_frm";
             this.Opacity = 0.85D;
             this.Text = "Surface Constraint";
+            this.FormClosing += new System.Windows.Forms.FormClosingEventHandler(this.surfaceconstraint_frm_FormClosing);
             this.menuStrip1.ResumeLayout(false);
             this.menuStrip1.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)(this.dataGridView_surfacedata)).EndInit();

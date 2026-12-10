@@ -90,7 +90,7 @@ namespace dxf_to_surface.other_windows
             // Call the main form
             if (this.Owner is main_frm mainForm)
             {
-                mainForm.CallFrom_edgeconstraint_frm();
+                mainForm.CallFrom_constraint_frms();
             }
 
         }

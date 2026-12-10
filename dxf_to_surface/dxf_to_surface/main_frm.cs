@@ -481,9 +481,9 @@ namespace dxf_to_surface
                 CenterFormOnParent(surfaceconstraint_Form);
             }
 
-            // Turn on Flag Edge Constraint update form is open
-            modeldata.isEdgeConstraintUpdateInProgress = true;
-            modeldata.drawing_data.clear_selected_edges();
+            // Turn on Flag Surface Constraint update form is open
+            modeldata.isSurfaceConstraintUpdateInProgress = true;
+            modeldata.drawing_data.clear_selected_surfaces();
 
             // Show the form
             if (!surfaceconstraint_Form.Visible)
@@ -541,7 +541,7 @@ namespace dxf_to_surface
 
         #region "Call from Child Forms"
 
-        public void CallFrom_edgeconstraint_frm()
+        public void CallFrom_constraint_frms()
         {
             modeldata.update_openTK_uniforms();
 

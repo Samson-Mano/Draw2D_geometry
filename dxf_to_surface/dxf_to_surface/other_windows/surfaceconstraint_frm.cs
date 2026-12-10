@@ -59,7 +59,17 @@ namespace dxf_to_surface.other_windows
 
         }
 
+        private void surfaceconstraint_frm_FormClosing(object sender, FormClosingEventArgs e)
+        {
+            model_data.isSurfaceConstraintUpdateInProgress = false;
+            model_data.drawing_data.clear_selected_surfaces();
 
+            // Call the main form
+            if (this.Owner is main_frm mainForm)
+            {
+                mainForm.CallFrom_constraint_frms();
+            }
 
+        }
     }
 }
