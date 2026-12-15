@@ -286,13 +286,18 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         private void AddClosedPrimitiveLoop()
         {
 
-            foreach (var he in this.HalfEdges.Values)
+            HashSet<int> visited = new HashSet<int>();
+
+            foreach (halfedge_store he in this.HalfEdges.Values)
             {
                 // "Isolated closed primitive": no node attachment (sentinel startPtId < 0)
                 // and it is a closed curve kind.
                 bool isIsolatedClosed = isIsolatedClosedPrimitive(he);
 
                 if (!isIsolatedClosed) continue;
+
+                // Skip if we've already processed this loop via its twin
+                if (visited.Contains(he.HalfEdgeId)) continue;
 
                 // Enforce CCW orientation for the outer ring.
                 // If the primitive traverses CW in world space, build a Reversed twin and use it.
@@ -302,9 +307,13 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                 {
                     ringHe = MakeReversed(he);
                 }
-                    
 
-                var region = new region_store
+
+                // Mark both this half-edge and its twin as handled
+                visited.Add(he.HalfEdgeId);
+                if (he.TwinHalfEdgeId != -1) visited.Add(he.TwinHalfEdgeId);
+
+                region_store region = new region_store
                 {
                     RegionId = Regions.Count
                 };

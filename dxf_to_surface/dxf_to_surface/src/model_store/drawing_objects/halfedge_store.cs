@@ -55,10 +55,10 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         //public halfedge_store Prev;           // previous half-edge (optional; derivable from Next)
         // public halfedge_store Twin;           // the opposite-direction half-edge on the shared edge, if any
 
-        public int NextHalfEdgeId;           // next half-edge CCW around the same region
-        public int PrevHalfEdgeId;           // previous half-edge (optional; derivable from Next)
+        public int NextHalfEdgeId = -1;           // next half-edge CCW around the same region
+        public int PrevHalfEdgeId = -1;           // previous half-edge (optional; derivable from Next)
 
-        public int TwinHalfEdgeId;           // the opposite-direction half-edge on the shared edge
+        public int TwinHalfEdgeId = -1;           // the opposite-direction half-edge on the shared edge
 
 
         // --- Back-pointer to the region (one of the two adjacent regions) ---

@@ -25,6 +25,8 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         public HashSet<int> selected_surface_ids { get; } = new HashSet<int>();
 
 
+        planargraph_store planargraph;
+
         public drawingdata_store()
         {
             line_data = new linelist_store();
@@ -82,13 +84,14 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             
             create_node_data();
 
-            planargraph_store planargraph = new planargraph_store(line_data, circle_data, ellipse_data, spline_data);
 
+            // Create the planar graph halfedges and regions from the line, circle, ellipse, and spline data
+            planargraph = new planargraph_store(line_data, circle_data, ellipse_data, spline_data);
 
 
 
         }
-        
+
 
 
         private void create_node_data()
