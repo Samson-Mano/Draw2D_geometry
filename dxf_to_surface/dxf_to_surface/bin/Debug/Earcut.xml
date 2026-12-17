@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="utf-8"?>
+<doc>
+<assembly><name>Earcut</name></assembly>
+<members>
+<member name="T:Earcut.Workspace">
+<summary>
+ All reusable scratch state for one triangulation/refinement call, cached per-thread on .NET.
+ A single Workspace instance must never be used by more than one thread at the same time;
+ see the &quot;Thread safety&quot; section in README.md.
+</summary>
+</member>
+<member name="P:Earcut.Node.nextZ">
+<summary>
+ next nodes in z-order
+</summary>
+</member>
+<member name="P:Earcut.Node.prevZ">
+<summary>
+ previous nodes in z-order
+</summary>
+</member>
+<member name="P:Earcut.Node.z">
+<summary>
+ z-order curve value; doubles as the owning block index during eliminateHoles
+</summary>
+</member>
+<member name="P:Earcut.Node.next">
+<summary>
+ next vertex nodes in a polygon ring
+</summary>
+</member>
+<member name="P:Earcut.Node.prev">
+<summary>
+ previous vertex nodes in a polygon ring
+</summary>
+</member>
+<member name="P:Earcut.Node.y">
+<summary>
+ vertex y coordinates
+</summary>
+</member>
+<member name="P:Earcut.Node.x">
+<summary>
+ vertex x coordinates
+</summary>
+</member>
+<member name="P:Earcut.Node.i">
+<summary>
+ vertex index in coordinates array
+</summary>
+</member>
+<member name="T:Earcut.Node">
+<summary>
+ A vertex in a circular doubly linked list representing a polygon ring.
+ prev/next are always linked (set immediately after createNode);
+ prevZ/nextZ are the z-order list links and are null at the ends.
+</summary>
+</member>
+<member name="M:Earcut.earcutTrianglesFromMembersXY``2(Microsoft.FSharp.Core.FSharpFunc{``1,System.Double},Microsoft.FSharp.Core.FSharpFunc{``1,System.Double},System.Collections.Generic.IList{``0},System.Collections.Generic.IList{``1})">
+<summary> Triangulates a polygon with holes, given as arrays of objects with X and Y properties (Uppercase).
+ Any object with X and Y properties will work as a point object. (via F# statically resolved type parameters)</summary>
+ <param name="holes">An IList of holes, where each hole is an IList of points. Use `null` or empty array if there are no holes. Empty holes are skipped.</param>
+ <param name="pts">An IList of points representing the outer polygon.</param>
+ <returns>A flat array of vertex coordinates like [x0, y0, x1, y1, x2, y2, ...] representing the triangulation of the polygon.
+ Every six consecutive values represent a triangle in 2D space.</returns>
+</member>
+<member name="M:Earcut.earcutTrianglesFromMembersxy``2(Microsoft.FSharp.Core.FSharpFunc{``1,System.Double},Microsoft.FSharp.Core.FSharpFunc{``1,System.Double},System.Collections.Generic.IList{``0},System.Collections.Generic.IList{``1})">
+<summary> Triangulates a polygon with holes, given as arrays of objects with x and y properties (lowercase).
+ Any object with x and y properties will work as a point object. (via F# statically resolved type parameters)</summary>
+ <param name="holes">An IList of holes, where each hole is an IList of points. Use `null` or empty array if there are no holes. Empty holes are skipped.</param>
+ <param name="pts">An IList of points representing the outer polygon.</param>
+ <returns>A flat array of vertex coordinates like [x0, y0, x1, y1, x2, y2, ...] representing the triangulation of the polygon.
+ Every six consecutive values represent a triangle in 2D space.</returns>
+</member>
+<member name="M:Earcut.earcutTriangles``1(System.Collections.Generic.IList{``0},System.Collections.Generic.IList{System.Double})">
+<summary> Triangulates a polygon with holes, given as ILists (ResizeArray, array, ...) of flat x and y coordinates like [x0, y0, x1, y1, x2, y2, ...].</summary>
+ <param name="holes">An IList of holes, where each hole is an IList of flat x and y coordinates. Use `null` or empty array if there are no holes. Empty holes are skipped.</param>
+ <param name="boundary">An IList of flat x and y coordinates representing the outer polygon.</param>
+ <returns>A flat array of vertex coordinates like [x0, y0, x1, y1, x2, y2, ...] representing the triangulation of the polygon.
+ Every six consecutive values represent a triangle in 2D space.</returns>
+</member>
+<member name="M:Earcut.refine(System.Collections.Generic.List{System.Int32},System.Double[],System.Int32)">
+<summary>Refines a triangulation toward the constrained Delaunay triangulation by legalizing every
+ interior edge in place with Lawson flips - maximizing the minimum angle and removing most
+ slivers. An optional post-pass for the output of the earcut function, or any manifold
+ triangle-index list indexing into coords. Adapted from delaunator's edge legalization.
+ Uses non-robust predicates: float input is fine, and the worst case is a not-quite-Delaunay
+ edge, never an invalid mesh.</summary>
+<param name="triangles">Triangle indices, as returned by the earcut function; mutated in place.</param>
+<param name="coords">The flat vertex coordinates passed to the earcut function.</param>
+<param name="dim">The number of coordinates per vertex in coords: 2 if it is made of x and y coordinates only.</param>
+</member>
+<member name="M:Earcut.flatten(System.Double[][][])">
+<summary>
+ Utility function to turn a polygon in a multi-dimensional array form (e.g. as in GeoJSON) into a form Earcut accepts
+ Returns an object with the following properties:
+ - vertices: a flat array of vertex coordinates like [x0, y0, x1, y1, x2, y2, ...].
+ - holes: an array of hole starting indices in the vertices array. Use `null` if there are no holes.
+ - dimensions: the number of coordinates per vertex in the vertices array. derived from the first vertex in the data array
+ (e.g. 2 if the vertices array is made of x and y coordinates only, 3 if it is made of x, y and z coordinates).
+</summary>
+</member>
+<member name="M:Earcut.deviation(System.Double[],System.Int32[],System.Int32,System.Collections.Generic.List{System.Int32})">
+<summary>
+ Utility function to verify correctness of the triangulation.
+ Returns the relative difference between the polygon area and its triangulation area (0.0 means they match, 0.5 means 50% off).
+ Used to detect any significant errors in the triangulation process.
+</summary>
+</member>
+<member name="M:Earcut.validate(System.Double[],System.Int32[],System.Int32)">
+<summary>
+ Validates the input data for the earcut function.
+ Raises a descriptive System.ArgumentException if the input is invalid.
+ Checks include:
+ - dimensions is at least 2
+ - vertices array is not null or empty
+ - vertices array length is a multiple of dimensions
+ - no NaN or Infinity values in the vertices array
+ - the outer loop has at least 3 points
+ - each hole has at least 3 points (or 1 point for Steiner points)
+ - hole indices are within bounds and in ascending order
+ - the total area of all holes is smaller than the area of the outer loop
+</summary>
+</member>
+<member name="M:Earcut.earcut(System.Double[],System.Int32[],System.Int32)">
+<summary> Triangulates a polygon with holes, given as flat array of numbers.</summary>
+<param name="vertices">A array of vertex coordinates like [x0, y0, x1, y1, x2, y2, ...].</param>
+<param name="holeIndices">An array of hole starting indices in the vertices array.
+ This index refers to the actual point array. Not the flattened vertices array.
+ If you have the index in the flattened vertices array, you need to divide it by the dimensions parameter to get the correct index parameter.
+  Use `null` if there are no holes.</param>
+<param name="dimensions">The number of coordinates per vertex in the vertices array:
+ 2 if the vertices array is made of x and y coordinates only.
+ 3 if it is made of x, y and z coordinates.</param>
+ <returns>A list of integers.
+ They are indices into the points array.
+ so if you use the flattened vertices array, you need to multiply the index by the dimensions parameter to get the correct index in the vertices array.
+ e.g.:
+ <code>
+ x = xyz[i * dimensions]
+ y = xyz[i * dimensions + 1]
+ </code>
+ (if dimensions = 2)</returns>
+</member>
+</members>
+</doc>

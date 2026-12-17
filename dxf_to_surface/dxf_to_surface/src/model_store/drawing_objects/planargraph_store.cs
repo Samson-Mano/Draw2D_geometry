@@ -1,12 +1,14 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+﻿using dxf_to_surface.src.events_handler;
 // OpenTK library
 using OpenTK;
 using OpenTK.Graphics;
 using OpenTK.Graphics.OpenGL4;
+using System;
+using System.Collections.Generic;
+using System.Dynamic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
 
 
 namespace dxf_to_surface.src.model_store.drawing_objects
@@ -36,6 +38,15 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
         public List<region_store> Regions { get; set; } = new List<region_store>();
 
+        public List<earcutregion_store> EarcutRegions { get; set; } = new List<earcutregion_store>();
+
+        private bool IsEarcutRegionsSet = false;
+
+
+        public planargraph_store()
+        {
+            // Default constructor
+        }
 
 
         public planargraph_store(linelist_store line_data,
@@ -153,6 +164,15 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
             // Nesting of regions
             PerformRegionNesting();
+
+            // Set the EarCut regions for triangulation and rendering
+            IsEarcutRegionsSet = false;
+
+            if (this.Regions.Count > 0)
+            {
+                SetEarcutRegions();
+                IsEarcutRegionsSet = true;
+            }
 
         }
 
@@ -633,6 +653,49 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             }
 
         }
+
+
+        private void SetEarcutRegions()
+        {
+            EarcutRegions.Clear();
+
+
+            foreach (region_store r in Regions)
+            {
+                // Convert the outer ring to a list of Vector2 points (CCW)
+
+
+
+            }
+        }
+
+
+        public void paint_regions()
+        {
+            if (IsEarcutRegionsSet == false)
+            {
+                return;
+            }
+
+            foreach (earcutregion_store er in EarcutRegions)
+            {
+                er.paint_region();
+            }
+        }
+
+
+        public void update_openTK_uniforms(drawing_events graphic_events_control)
+        {
+            if (IsEarcutRegionsSet == false)
+            {
+                return;
+            }
+            foreach (earcutregion_store er in EarcutRegions)
+            {
+                er.update_openTK_uniforms(graphic_events_control);
+            }
+        }
+
 
         public int Depth(region_store r)
         {

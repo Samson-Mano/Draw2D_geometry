@@ -36,6 +36,12 @@
     <ApplicationIcon>innx_icon.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
+    <Reference Include="Earcut, Version=3.2.43.0, Culture=neutral, processorArchitecture=MSIL">
+      <HintPath>..\packages\Earcut.3.2.43\lib\netstandard2.0\Earcut.dll</HintPath>
+    </Reference>
+    <Reference Include="FSharp.Core, Version=6.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a, processorArchitecture=MSIL">
+      <HintPath>..\packages\FSharp.Core.6.0.7\lib\netstandard2.0\FSharp.Core.dll</HintPath>
+    </Reference>
     <Reference Include="MathNet.Numerics, Version=5.0.0.0, Culture=neutral, processorArchitecture=MSIL">
       <HintPath>..\packages\MathNet.Numerics.5.0.0\lib\net48\MathNet.Numerics.dll</HintPath>
     </Reference>
@@ -89,6 +95,7 @@
     <Compile Include="src\global_variables\gvariables_static.cs" />
     <Compile Include="src\model_store\drawing_objects\circlelist_store.cs" />
     <Compile Include="src\model_store\drawing_objects\drawingdata_store.cs" />
+    <Compile Include="src\model_store\drawing_objects\earcutregion_store.cs" />
     <Compile Include="src\model_store\drawing_objects\ellipselist_store.cs" />
     <Compile Include="src\model_store\drawing_objects\halfedge_store.cs" />
     <Compile Include="src\model_store\drawing_objects\IntersectionSplitting.cs" />
@@ -99,7 +106,6 @@
     <Compile Include="src\model_store\drawing_objects\splinelist_store.cs" />
     <Compile Include="src\model_store\geom_objects\axisdata_store.cs" />
     <Compile Include="src\model_store\geom_objects\label_list_store.cs" />
-    <Compile Include="src\model_store\geom_objects\meshdata_store.cs" />
     <Compile Include="src\model_store\geom_objects\selectcircle_store.cs" />
     <Compile Include="src\model_store\geom_objects\selectrectangle_store.cs" />
     <Compile Include="src\model_store\geom_objects\shrunkmeshdata_store.cs" />

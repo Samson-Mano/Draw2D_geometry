@@ -8,6 +8,10 @@ using System.Threading.Tasks;
 
 namespace dxf_to_surface.src.model_store.drawing_objects
 {
+
+
+
+
     public class region_store
     {
 
@@ -32,7 +36,17 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         // Solver-facing properties
         public Dictionary<string, object> Properties; // material, BC, etc.
 
-       
+
+        public region_store()
+        {
+            OuterRing = new List<halfedge_store>();
+            OuterRingIds = new List<int>();
+            OuterRingVertices = new List<Vector2>();
+            InnerRings = new List<List<halfedge_store>>();
+            Children = new List<region_store>();
+            Properties = new Dictionary<string, object>();
+            // Parent stays null until nesting is resolved.
+        }
 
 
         public void AddIsolatedClosedPrimitive(halfedge_store halfEdge)
@@ -43,6 +57,8 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
             OuterRing = new List<halfedge_store> { halfEdge };
             OuterRingIds = new List<int> { halfEdge.HalfEdgeId };
+            OuterRingVertices = new List<Vector2>();
+            halfEdge.LeftRegion = this;  
 
             OuterRingVertices = new List<Vector2>(); // Empty list, as the vertices will be derived from the primitive's geometry
         }

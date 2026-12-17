@@ -13,7 +13,7 @@ namespace dxf_to_surface.src.opentk_control.shader_compiler
         {
             LineShader,
             Draw3DLineShader,
-            MeshShader,
+            RegionShader,
             TextShader,
 
             SelectionShader,
@@ -184,75 +184,12 @@ namespace dxf_to_surface.src.opentk_control.shader_compiler
 
 
 
-
-        private static string draw3dline_frag_shader11()
-        {
-            return @"
-
-            #version 330 core
-
-            in vec4 vColor;
-            in vec2 vTexCoord; // Y ranges from -1.0 at the bottom to 1.0 at the top
-            in float vIsSelected; // Selection flag passed from the Vertex Shader
-
-            out vec4 FragColor;
-
-            void main()
-            {
-                float y = vTexCoord.y;
-
-                // 1. Edge Clipping (Anti-Aliasing)
-                // Smoothly drop alpha at the very edge of the quad to prevent pixel jaggedness
-                float edgeMask = smoothstep(1.0, 0.95, abs(y));
-                if (edgeMask <= 0.0) discard; // Don't waste GPU cycles rendering invisible pixels
-
-                // 2. Calculate Fake 3D Surface Normal vector
-                // Imagine the cross-section of a tube.
-                // normal.y is the slope across, normal.z is pointing straight out of the screen at the viewer.
-                float nx = 0.0; // The tube is extruded straight, so normal along the length is zero
-                float ny = y;
-                float nz = sqrt(1.0 - (y * y)); // Sphere equation gives us the curved height profile
-                vec3 normal = vec3(nx, ny, nz);
-
-                // 3. Fake Lighting Environment
-                // We will place a light source slightly above and to the left of the viewer
-                vec3 lightDir = normalize(vec3(0.2, 0.5, 0.8));
-                vec3 viewDir = vec3(0.0, 0.0, 1.0); // Viewer is looking straight down the Z-axis
-
-                // --- Component A: Ambient Light (The base unlit shadow area) ---
-                // matte or rubber looking increase the ambient setting (Default = 0.1)
-                float ambient = 0.1;
-
-                // --- Component B: Diffuse Shading (The smooth 3D curvature gradient) ---
-                float diffuse = max(0.0, dot(normal, lightDir)) * 0.7;
-
-                // --- Component C: Specular Highlight (The glossy plastic/metallic reflection stripe) ---
-                vec3 halfDir = normalize(lightDir + viewDir);
-
-                // Increase the value to make it shininer (20.0, 50.0 or 80.0) (Default = 20.0)
-
-                float specularIntensity = pow(max(0.0, dot(normal, halfDir)), 20.0); // 20.0 control glossiness/sharpness
-                float specular = specularIntensity * 0.5; // 0.5 governs brightness of the reflection stripe (Brightness) Default = 0.5
-
-                // 4. Combine Shading Passes
-                vec3 finalColor = (vColor.rgb * (ambient + diffuse)) + vec3(specular);
-
-                // Apply the final color with the smooth anti-aliased edge mask
-                FragColor = vec4(finalColor, vColor.a * edgeMask);
-            }
-
-
-";
-
-        }
-
-
         #endregion
 
 
-        #region "Mesh Shaders"
+        #region "Region Shaders"
 
-        private static string mesh_vert_shader()
+        private static string region_vert_shader()
         {
             return @"
 
@@ -281,7 +218,7 @@ namespace dxf_to_surface.src.opentk_control.shader_compiler
 
 
 
-        private static string mesh_frag_shader()
+        private static string region_frag_shader()
         {
 
             return @"
@@ -489,8 +426,8 @@ namespace dxf_to_surface.src.opentk_control.shader_compiler
                     return line_vert_shader();
                 case ShaderType.Draw3DLineShader:
                     return draw3dline_vert_shader();
-                case ShaderType.MeshShader:
-                    return mesh_vert_shader();
+                case ShaderType.RegionShader:
+                    return region_vert_shader();
                 case ShaderType.SelectionShader:
                     return selrect_vert_shader();
                 case ShaderType.TextShader:
@@ -512,8 +449,8 @@ namespace dxf_to_surface.src.opentk_control.shader_compiler
                     return line_frag_shader();
                 case ShaderType.Draw3DLineShader:
                     return draw3dline_frag_shader();
-                case ShaderType.MeshShader:
-                    return mesh_frag_shader();
+                case ShaderType.RegionShader:
+                    return region_frag_shader();
                 case ShaderType.SelectionShader:
                     return selrect_frag_shader();
                 case ShaderType.TextShader:

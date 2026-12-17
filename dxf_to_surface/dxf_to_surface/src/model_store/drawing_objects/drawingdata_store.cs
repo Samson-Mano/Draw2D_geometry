@@ -25,7 +25,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         public HashSet<int> selected_surface_ids { get; } = new HashSet<int>();
 
 
-        planargraph_store planargraph;
+      public planargraph_store planargraph;
 
         public drawingdata_store()
         {
@@ -34,11 +34,15 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             ellipse_data = new ellipselist_store();
             spline_data = new splinelist_store();
             node_data = new nodelist_store();
+            planargraph = new planargraph_store();
 
         }
 
         public void paint_drawing_data()
         {
+            // Paint the regions first, then the lines, circles, ellipses, splines, and nodes on top
+            planargraph.paint_regions();
+
             line_data.paint_lines();
             circle_data.paint_circles();
             ellipse_data.paint_ellipses();
@@ -51,6 +55,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         public void update_openTK_uniforms(drawing_events graphic_events_control)
         {
             // Update the drawing object uniforms
+            planargraph.update_openTK_uniforms(graphic_events_control);
             line_data.update_openTK_uniforms(graphic_events_control);
             circle_data.update_openTK_uniforms(graphic_events_control);
             ellipse_data.update_openTK_uniforms(graphic_events_control);
