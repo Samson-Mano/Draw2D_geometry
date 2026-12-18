@@ -5,6 +5,7 @@ using OpenTK.Graphics;
 using OpenTK.Graphics.OpenGL4;
 using System;
 using System.Collections.Generic;
+using System.Drawing;
 using System.Dynamic;
 using System.Linq;
 using System.Text;
@@ -659,13 +660,113 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         {
             EarcutRegions.Clear();
 
+            const int SEGMENTS_PER_LINE = 1; // for sampling curves into points
+            double lineparam_t_interval = 1.0 / (double)SEGMENTS_PER_LINE;
+
+            const int SEGMENTS_PER_CURVE = 256; // for sampling curves into points
+            double curveparam_t_interval = 1.0 / (double)SEGMENTS_PER_CURVE;
+
+            double t = 0.0;
+
+            int regionId = 0;
 
             foreach (region_store r in Regions)
             {
                 // Convert the outer ring to a list of Vector2 points (CCW)
+                List<Vector2> outerRing = new List<Vector2>();
+
+                foreach (halfedge_store he in r.OuterRing)
+                {
+                    if(he.Kind == PrimitiveKind.Line)
+                    {
+                        for (int i = 1; i <= SEGMENTS_PER_LINE; i++)
+                        {
+                            if (he.Reversed == true)
+                            {
+                                t = 1.0 - (double)i * lineparam_t_interval;
+                            }
+                            else
+                            {
+                                t = (double)i * lineparam_t_interval;
+                            }
+
+                            outerRing.Add(he.PointAt(t));
+                        }
+                    }
+                    else if (he.Kind == PrimitiveKind.Circle || he.Kind == PrimitiveKind.Ellipse || he.Kind == PrimitiveKind.Spline)
+                    {
+                        for (int i = 1; i <= SEGMENTS_PER_CURVE; i++)
+                        {
+                            if (he.Reversed == true)
+                            {
+                                t = 1.0 - (double)i * curveparam_t_interval;
+                            }
+                            else
+                            {
+                                t = (double)i * curveparam_t_interval;
+                            }
+
+                            outerRing.Add(he.PointAt(t));
+                        }
+                    }
+
+                }
+
+                string pts = string.Join(", ", outerRing.Select(pt => $"({pt.X:F3}, {pt.Y:F3})"));
 
 
+                List<List<Vector2>> innerRings = new List<List<Vector2>>();
 
+                foreach (var innerRing in r.InnerRings)
+                {
+                    // Convert the inner ring to a list of Vector2 points (CW)
+                    List<Vector2> innerRingPoints = new List<Vector2>();
+
+                    foreach (var he in innerRing)
+                    {
+
+                        if (he.Kind == PrimitiveKind.Line)
+                        {
+                            for (int i = 1; i <= SEGMENTS_PER_LINE; i++)
+                            {
+                                if (he.Reversed == true)
+                                {
+                                    t = 1.0 - (double)i * lineparam_t_interval;
+                                }
+                                else
+                                {
+                                    t = (double)i * lineparam_t_interval;
+                                }
+
+                                innerRingPoints.Add(he.PointAt(t));
+                            }
+                        }
+                        else if (he.Kind == PrimitiveKind.Circle || he.Kind == PrimitiveKind.Ellipse || he.Kind == PrimitiveKind.Spline)
+                        {
+                            for (int i = 1; i <= SEGMENTS_PER_CURVE; i++)
+                            {
+                                if (he.Reversed == true)
+                                {
+                                    t = 1.0 -(double)i * curveparam_t_interval;
+                                }
+                                else
+                                {
+                                    t =  (double)i * curveparam_t_interval;
+                                }
+
+                                innerRingPoints.Add(he.PointAt(t));
+                            }
+                        }
+                    }
+                    innerRings.Add(innerRingPoints);
+                }
+
+
+                earcutregion_store er = new earcutregion_store();
+                er.add_region(regionId++, outerRing, innerRings);
+
+
+                EarcutRegions.Add(er);
             }
         }
 

@@ -41,6 +41,9 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         private IndexBuffer _regionIBO;
 
 
+        const float FACE_TRANSPARENCY_SCALE = 0.6f; // Transparency for the region face color
+        const int COLOR_OFFSET = 12; // Offset for color in the shader
+
         private Shader _regionShader;
 
         public bool IsSelected { get; set; } = false; // Flag to indicate if the region is selected for rendering
@@ -147,9 +150,9 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
             if(IsSelected == false)
             {
-                System.Drawing.Color faceColor = gvariables_static.ColorUtils.GetRandomColor(this._regionId);
+                System.Drawing.Color faceColor = gvariables_static.ColorUtils.GetRandomColor(this._regionId + COLOR_OFFSET);
                 Vector4 faceVertexColor = new Vector4(faceColor.R/ 255.0f, faceColor.G/ 255.0f, faceColor.B/ 255.0f
-                    , gvariables_static.geom_transparency * 0.8f);
+                    , gvariables_static.geom_transparency * FACE_TRANSPARENCY_SCALE);
 
                 _regionShader.SetVector4("vertexColor", faceVertexColor);
             }
@@ -157,7 +160,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             {
                 Vector3 selectedColor = gvariables_static.ColorUtils.get_SelectionPtColor();
                 Vector4 faceSelectedVertexColor = new Vector4(selectedColor.X, selectedColor.Y, selectedColor.Z, 
-                    gvariables_static.geom_transparency * 0.8f);
+                    gvariables_static.geom_transparency * FACE_TRANSPARENCY_SCALE);
 
                 _regionShader.SetVector4("vertexColor", faceSelectedVertexColor);
 
@@ -209,11 +212,10 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             // Set the buffer for vertex
             List<float> tri_vertices = new List<float>();
 
-            for (int i = 0; i < _triangulationIndices.Count; i++)
+            for (int i = 0; i < _triangulationVertices.Count; i++)
             {
-                int idx = _triangulationIndices[i];
-
-                Vector2 vertex = _triangulationVertices[idx];
+    
+                Vector2 vertex = _triangulationVertices[i];
                 tri_vertices.Add(vertex.X);
                 tri_vertices.Add(vertex.Y);
             }

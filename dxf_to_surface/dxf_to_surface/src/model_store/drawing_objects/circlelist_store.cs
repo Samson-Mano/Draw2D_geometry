@@ -77,10 +77,24 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
         public static double CCWSweep(double from, double to)
         {
-            double twoPi = 2.0 * Math.PI;
-            double d = ((to % twoPi) + twoPi) % twoPi - ((from % twoPi) + twoPi) % twoPi;
-            if (d < 0) d += twoPi;
-            return d;
+            const double TWO_PI = 2.0 * Math.PI;
+            const double ANG_EPS = 1e-6;   // angular tolerance, radians
+
+            double rawSweep = (double)to - (double)from;
+
+            double sweep;
+            if (Math.Abs(rawSweep) >= TWO_PI - ANG_EPS)
+            {
+                // One full turn (or more) — a closed loop.
+                sweep = TWO_PI;
+            }
+            else
+            {
+                sweep = rawSweep % TWO_PI; // (-2π, 2π)
+                if (sweep <= 0.0) sweep += TWO_PI;// (0, 2π]
+            }
+
+            return sweep;
         }
     }
 
