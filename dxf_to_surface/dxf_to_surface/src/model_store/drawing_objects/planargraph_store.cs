@@ -163,8 +163,8 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             // Create regions from half-edges for closed loops of half-edges (start/end points coincide)
             AddClosedHalfEdgesLoop();
 
-            // Nesting of regions
-            PerformRegionNesting();
+           // // Nesting of regions
+           //  PerformRegionNesting();
 
             // Set the EarCut regions for triangulation and rendering
             IsEarcutRegionsSet = false;
@@ -180,6 +180,24 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
         private void AddHalfEdge(halfedge_store he, bool attachNodes = true)
         {
+
+            if (he.Kind == PrimitiveKind.Ellipse)
+            {
+                if (he.Ellipse != null)
+                {
+                    he.Ellipse.BuildArcLengthTable();
+                }
+            }
+
+            if(he.Kind == PrimitiveKind.Spline)
+            { 
+                if (he.Spline != null)
+                {
+                    he.Spline.BuildArcLengthTable();
+                }
+            }
+
+
             he.HalfEdgeId = this.HalfEdges.Count;
             he.TwinHalfEdgeId = this.HalfEdges.Count + 1; // will be set later when the twin is created
 
@@ -244,6 +262,8 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
         private node_point_store GetOrCreateNode(Vector2 p)
         {
+            const double PT_TOL = 1e-4;
+
             long bx = (long)Math.Round(p.X / PT_TOL);
             long by = (long)Math.Round(p.Y / PT_TOL);
 
@@ -431,6 +451,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                     // Create a subset of half-edges other than the current half-edge to search.
                     Dictionary<int, halfedge_store> otherHalfEdges = new Dictionary<int, halfedge_store>(halfedge_dict);
                     otherHalfEdges.Remove(he.HalfEdgeId);
+                    otherHalfEdges.Remove(he.TwinHalfEdgeId);
 
                     int s_id_count = 0, e_id_count = 0;
 
@@ -451,6 +472,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                     {
                         isOpenHEFound = true;
                         remove_id.Add(he.HalfEdgeId);
+                        // remove_id.Add(he.TwinHalfEdgeId);
                     }
                 }
 
@@ -472,6 +494,9 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             {
                 he.setNextPrevLinks(halfedge_dict);
             }
+
+            string halfedge_str = string.Join(", ", halfedge_dict.Values.Select(pt => $"{pt.PrevHalfEdgeId:F1} -> {pt.HalfEdgeId:F1} -> {pt.NextHalfEdgeId:F1} \n"));
+
 
 
             // Step 3B: Build the regions from the closed loops of half-edges.
@@ -712,7 +737,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
                 }
 
-                string pts = string.Join(", ", outerRing.Select(pt => $"({pt.X:F3}, {pt.Y:F3})"));
+                // string pts = string.Join(", ", outerRing.Select(pt => $"({pt.X:F3}, {pt.Y:F3})"));
 
 
                 List<List<Vector2>> innerRings = new List<List<Vector2>>();

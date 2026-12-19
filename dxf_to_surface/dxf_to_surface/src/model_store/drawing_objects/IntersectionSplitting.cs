@@ -91,23 +91,25 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
                     GetLineLineIntersectionParameters(line1.lineStartPt, line1.lineEndPt,
                                                  line2.lineStartPt, line2.lineEndPt,
-                                                 out List<double> t1, out List<double> t2, 
+                                                 out List<double> t1, out List<double> t2,
                                                  out List<Vector2> pts);
 
                     for (int k = 0; k < t1.Count; k++)
                     {
 
-                        (double t1, double t2, Vector2 point) hit =  (t1[k], t2[k], pts[k]);
+                        (double t1, double t2, Vector2 point) hit_line1 = (t1[k], t2[k], pts[k]);
 
                         // For line1, tSelf = t1[k]; for line2, tSelf = t2[k].
-                        if (Math.Abs(hit.t1) > PT_TOL && Math.Abs(hit.t1 - 1.0) > PT_TOL)
+                        if (Math.Abs(hit_line1.t1) > PT_TOL && Math.Abs(hit_line1.t1 - 1.0) > PT_TOL)
                         {
-                            line_intersections[line1.line_id].Add(hit);
+                            line_intersections[line1.line_id].Add(hit_line1);
                         }
 
-                        if (Math.Abs(hit.t2) > PT_TOL && Math.Abs(hit.t2 - 1.0) > PT_TOL)
+                        (double t1, double t2, Vector2 point) hit_line2 = (t2[k], t1[k], pts[k]);
+
+                        if (Math.Abs(hit_line2.t1) > PT_TOL && Math.Abs(hit_line2.t1 - 1.0) > PT_TOL)
                         {
-                            line_intersections[line2.line_id].Add(hit);
+                            line_intersections[line2.line_id].Add(hit_line2);
                         }
                     }
                 }
@@ -163,7 +165,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                     line_data.remove_line(lineId);
                 }
             }
-                
+
 
             // Re-add pieces with fresh ids.
             HashSet<int> line_id_list = new HashSet<int>(line_data.lineMap.Keys);
@@ -1015,17 +1017,19 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
                     for(int k = 0; k< t1.Count; k++)
                     {
-                        (double t1, double t2, Vector2 point) hit = (t1[k], t2[k], pts[k]);
+                        (double t1, double t2, Vector2 point) hit_circle1 = (t1[k], t2[k], pts[k]);
 
                         // For circle1, tSelf = t1[k]; for circle2, tSelf = t2[k].
-                        if (Math.Abs(hit.t1 - circle1.startAngle) > PT_TOL && Math.Abs(hit.t1 - circle1.endAngle) > PT_TOL)
+                        if (Math.Abs(hit_circle1.t1 - circle1.startAngle) > PT_TOL && Math.Abs(hit_circle1.t1 - circle1.endAngle) > PT_TOL)
                         {
-                            circle_intersections[circle1.circle_id].Add((t1[k], t2[k], pts[k]));
+                            circle_intersections[circle1.circle_id].Add(hit_circle1);
                         }
 
-                        if (Math.Abs(hit.t2 - circle2.startAngle) > PT_TOL && Math.Abs(hit.t2 - circle2.endAngle) > PT_TOL)
+                        (double t1, double t2, Vector2 point) hit_circle2 = (t2[k], t1[k], pts[k]);
+
+                        if (Math.Abs(hit_circle2.t1 - circle2.startAngle) > PT_TOL && Math.Abs(hit_circle2.t1 - circle2.endAngle) > PT_TOL)
                         {
-                            circle_intersections[circle2.circle_id].Add((t2[k], t1[k], pts[k]));
+                            circle_intersections[circle2.circle_id].Add(hit_circle2);
                         }
                     }
 

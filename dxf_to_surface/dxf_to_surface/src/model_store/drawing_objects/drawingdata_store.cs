@@ -87,6 +87,9 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             ellipse_data.UpdateBuffers();
             spline_data.UpdateBuffers();
             
+
+            // string line_data_str = string.Join("\n", line_data.lineMap.Values.Select(ln => $"Line ID: {ln.line_id}, Start: {ln.lineStartPt}, End: {ln.lineEndPt}"));
+
             create_node_data();
 
 

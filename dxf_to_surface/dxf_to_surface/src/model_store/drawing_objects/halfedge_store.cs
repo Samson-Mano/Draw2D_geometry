@@ -204,6 +204,71 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         }
 
 
+        // CCW angle of a direction vector, in [0, 2π)
+        private static double DirAngle(Vector2 d)
+        {
+            double a = Math.Atan2(d.Y, d.X);
+            return a < 0 ? a + 2.0 * Math.PI : a;
+        }
+
+        // CCW rotation needed to go from direction 'from' to direction 'to', in (0, 2π]
+        // (0 is mapped to 2π so an overlapping edge is chosen last, not first)
+        private static double CcwSweep(Vector2 from, Vector2 to)
+        {
+            double d = DirAngle(to) - DirAngle(from);
+            while (d <= 1e-9) d += 2.0 * Math.PI;
+            while (d > 2.0 * Math.PI) d -= 2.0 * Math.PI;
+            return d;
+        }
+
+        public void setNextPrevLinks11(Dictionary<int, halfedge_store> halfEdges)
+        {
+            // Convention: the face lies to the LEFT of each half-edge (CCW faces).
+            //
+            //   prev \            / next
+            //         \          /
+            //          S-------->E
+            //         /   edge   \
+            //        /            \
+
+            // Directions pointing AWAY from each vertex, along this edge
+            Vector2 dirAtStart = this.TangentAt(0.001);    // S -> E
+            Vector2 dirAtEnd = -this.TangentAt(0.999);   // E -> S (twin direction)
+
+            int bestNextId = -1, bestPrevId = -1;
+            double bestNext = double.MaxValue;
+            double bestPrev = double.MaxValue;
+
+            foreach (halfedge_store he in halfEdges.Values)
+            {
+                if (he.HalfEdgeId == this.HalfEdgeId || he.HalfEdgeId == this.TwinHalfEdgeId)
+                { 
+                    continue; // skip self and twin
+                }
+
+                // NEXT: outgoing edges at E. Pick the first one CLOCKWISE from the E->S direction,
+                // i.e. the smallest CCW sweep measured from the candidate to the reference.
+                if (he.startPtId == this.endPtId)
+                {
+                    Vector2 candDir = he.TangentAt(0.001);          // E -> away along he
+                    double sweep = CcwSweep(candDir, dirAtEnd);     // CW angle from ref to cand
+                    if (sweep < bestNext) { bestNext = sweep; bestNextId = he.HalfEdgeId; }
+                }
+
+                // PREV: incoming edges at S. Pick the first one COUNTER-CLOCKWISE from S->E.
+                if (he.endPtId == this.startPtId)
+                {
+                    Vector2 candDir = -he.TangentAt(0.999);         // S -> back along he
+                    double sweep = CcwSweep(dirAtStart, candDir);   // CCW angle from ref to cand
+                    if (sweep < bestPrev) { bestPrev = sweep; bestPrevId = he.HalfEdgeId; }
+                }
+            }
+
+            // Dead ends (boundary/antenna): fall back to the twin
+            this.NextHalfEdgeId = bestNextId != -1 ? bestNextId : this.TwinHalfEdgeId;
+            this.PrevHalfEdgeId = bestPrevId != -1 ? bestPrevId : this.TwinHalfEdgeId;
+        }
+
 
         public void setNextPrevLinks(Dictionary<int, halfedge_store> halfEdges)
         {
@@ -274,8 +339,8 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
 
 
-            this.PrevHalfEdgeId = start_ccw_edge_id;
-            this.NextHalfEdgeId = end_w_edge_id;
+            this.PrevHalfEdgeId = start_w_edge_id;
+            this.NextHalfEdgeId = end_ccw_edge_id;
 
         }
 
