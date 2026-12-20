@@ -4,6 +4,7 @@ using OpenTK;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading.Tasks;
 using static System.Windows.Forms.LinkLabel;
@@ -14,12 +15,20 @@ namespace dxf_to_surface.src.model_store.drawing_objects
     public static class IntersectionSplitting
     {
 
+        private static Vector2 geom_center;
+        private static float model_scale;
 
+        const double PT_TOL = 1e-3;
 
         public static void Intersection_and_Splitting(ref linelist_store line_data,
             ref circlelist_store circle_data, ref ellipselist_store ellipse_data,
-            ref splinelist_store spline_data)
+            ref splinelist_store spline_data, Vector2 geometry_center, double model_scale_factor)
         {
+
+            // Scale the model to 100 x 100 units for intersection and splitting
+            geom_center = geometry_center;
+            model_scale = (float)model_scale_factor;
+
             // Check if the splines self intersect and remove them from the spline data if they do
             // // Self-intersecting splines are not supported
             // Remove_selfintersecting_splines(ref spline_data);
@@ -68,8 +77,6 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             // Perform line-line intersection and splitting
             // Line - Line Intersection and Splitting
 
-            const double PT_TOL = 1e-6;  // Tolerance for deduplication of intersection points
-
             // Dictionary to store line ids and their corresponding intersecting param t values
             Dictionary<int, List<(double tSelf, double tOther, Vector2 point)>> line_intersections =
                 new Dictionary<int, List<(double tSelf, double tOther, Vector2 point)>>();
@@ -89,15 +96,20 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                 {
                     line_store line2 = line_data.lineMap.ElementAt(j).Value;
 
-                    GetLineLineIntersectionParameters(line1.lineStartPt, line1.lineEndPt,
-                                                 line2.lineStartPt, line2.lineEndPt,
+                    Vector2 line1_StartPt = (line1.lineStartPt - geom_center) * model_scale;
+                    Vector2 line1_EndPt = (line1.lineEndPt - geom_center) * model_scale;
+                    Vector2 line2_StartPt = (line2.lineStartPt - geom_center) * model_scale;
+                    Vector2 line2_EndPt = (line2.lineEndPt - geom_center) * model_scale;
+
+                    GetLineLineIntersectionParameters(line1_StartPt, line1_EndPt,
+                                                 line2_StartPt, line2_EndPt,
                                                  out List<double> t1, out List<double> t2,
-                                                 out List<Vector2> pts);
+                                                 out List<Vector2> pts, PT_TOL);
 
                     for (int k = 0; k < t1.Count; k++)
                     {
 
-                        (double t1, double t2, Vector2 point) hit_line1 = (t1[k], t2[k], pts[k]);
+                        (double t1, double t2, Vector2 point) hit_line1 = (t1[k], t2[k], (pts[k] * (1.0f / model_scale) + geom_center));
 
                         // For line1, tSelf = t1[k]; for line2, tSelf = t2[k].
                         if (Math.Abs(hit_line1.t1) > PT_TOL && Math.Abs(hit_line1.t1 - 1.0) > PT_TOL)
@@ -105,7 +117,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                             line_intersections[line1.line_id].Add(hit_line1);
                         }
 
-                        (double t1, double t2, Vector2 point) hit_line2 = (t2[k], t1[k], pts[k]);
+                        (double t1, double t2, Vector2 point) hit_line2 = (t2[k], t1[k], (pts[k] * (1.0f / model_scale) + geom_center));
 
                         if (Math.Abs(hit_line2.t1) > PT_TOL && Math.Abs(hit_line2.t1 - 1.0) > PT_TOL)
                         {
@@ -183,8 +195,6 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             // Perform line-circle intersection and splitting
             // Line - Circle Intersection and Splitting
 
-            const double PT_TOL = 1e-6;  // Tolerance for deduplication of intersection points
-
             // Dictionary to store line id, circle id and their corresponding intersecting param t values
             Dictionary<int, List<(double tLine, double tCircle, Vector2 point)>> linecircle_intersections =
                 new Dictionary<int, List<(double tLine, double tCircle, Vector2 point)>>();
@@ -217,23 +227,32 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                     List<double> circle_intersection_param_t = new List<double>();
                     List<Vector2> intersection_points = new List<Vector2>();
 
-                    GetLineCircleIntersectionParameters(line.lineStartPt, line.lineEndPt, 
-                        circle.circleCenterPt, (float)circle.circleRadius, 
+
+                    Vector2 line_StartPt = (line.lineStartPt - geom_center) * model_scale;
+                    Vector2 line_EndPt = (line.lineEndPt - geom_center) * model_scale;
+                    Vector2 Circle_CenterPt = (circle.circleCenterPt - geom_center) * model_scale;
+                    float Circle_Radius = (float)(circle.circleRadius * model_scale);
+
+
+                    GetLineCircleIntersectionParameters(line_StartPt, line_EndPt, 
+                        Circle_CenterPt, Circle_Radius, 
                         (float)circle.startAngle, (float)circle.endAngle,
-                        out line_intersection_param_t, out circle_intersection_param_t, out intersection_points);
+                        out line_intersection_param_t, out circle_intersection_param_t, out intersection_points, PT_TOL);
 
 
                     for (int k = 0; k < line_intersection_param_t.Count; k++)
                     {
                         (double tLine, double tCircle, Vector2 point) hit =
-                            (line_intersection_param_t[k], circle_intersection_param_t[k], intersection_points[k]);
+                            (line_intersection_param_t[k], circle_intersection_param_t[k], 
+                            (intersection_points[k]* (1.0f / model_scale)) + geom_center);
 
                         if (Math.Abs(hit.tLine) > PT_TOL && Math.Abs(hit.tLine - 1.0) > PT_TOL)
                         {
                             linecircle_intersections[line.line_id].Add(hit);
                         }
 
-                        if(Math.Abs(hit.tCircle - circle.startAngle) > PT_TOL && Math.Abs(hit.tCircle - circle.endAngle) > PT_TOL)
+                        if(Math.Abs(hit.tCircle - circle.startAngle) > PT_TOL && 
+                            Math.Abs(hit.tCircle - circle.endAngle) > PT_TOL)
                         {
                             circleline_intersections[circle.circle_id].Add(hit);
                         }
@@ -473,8 +492,6 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             // Perform line-ellipse intersection and splitting
             // Line - Ellipse Intersection and Splitting
 
-            const double PT_TOL = 1e-6;  // Tolerance for deduplication of intersection points
-
             // Dictionary to store line id, ellipse id and their corresponding intersecting param t values
             Dictionary<int, List<(double tLine, double tEllipse, Vector2 point)>> lineellipse_intersections =
                 new Dictionary<int, List<(double tLine, double tEllipse, Vector2 point)>>();
@@ -507,24 +524,34 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                     List<double> ellipse_intersection_param_t = new List<double>();
                     List<Vector2> intersection_points = new List<Vector2>();
 
-                    GetLineEllipseIntersectionParameters(line.lineStartPt, line.lineEndPt,
-                        ellipse.ellipseCenterPt, (float)ellipse.ellipseMajorAxis, 
-                        (float)ellipse.ellipseMinorAxis, (float)ellipse.ellipseRotationAngle,
+
+                    Vector2 line_StartPt = (line.lineStartPt - geom_center) * model_scale;
+                    Vector2 line_EndPt = (line.lineEndPt - geom_center) * model_scale;
+                    Vector2 ellipse_CenterPt = (ellipse.ellipseCenterPt - geom_center) * model_scale;
+                    float ellipse_MajorAxis = (float)(ellipse.ellipseMajorAxis * model_scale);
+                    float ellipse_MinorAxis = (float)(ellipse.ellipseMinorAxis * model_scale);
+
+
+                    GetLineEllipseIntersectionParameters(line_StartPt, line_EndPt,
+                        ellipse_CenterPt, ellipse_MajorAxis, 
+                        ellipse_MinorAxis, (float)ellipse.ellipseRotationAngle,
                         (float)ellipse.startParameter, (float)ellipse.endParameter,
-                        out line_intersection_param_t, out ellipse_intersection_param_t, out intersection_points);
+                        out line_intersection_param_t, out ellipse_intersection_param_t, out intersection_points, PT_TOL);
 
 
                     for (int k = 0; k < line_intersection_param_t.Count; k++)
                     {
                         (double tLine, double tEllipse, Vector2 point) hit =
-                            (line_intersection_param_t[k], ellipse_intersection_param_t[k], intersection_points[k]);
+                            (line_intersection_param_t[k], ellipse_intersection_param_t[k], 
+                            (intersection_points[k] * (1.0f / model_scale)) + geom_center);
 
                         if (Math.Abs(hit.tLine) > PT_TOL && Math.Abs(hit.tLine - 1.0) > PT_TOL)
                         {
                             lineellipse_intersections[line.line_id].Add(hit);
                         }
 
-                        if (Math.Abs(hit.tEllipse - ellipse.startParameter) > PT_TOL && Math.Abs(hit.tEllipse - ellipse.endParameter) > PT_TOL)
+                        if (Math.Abs(hit.tEllipse - ellipse.startParameter) > PT_TOL && 
+                            Math.Abs(hit.tEllipse - ellipse.endParameter) > PT_TOL)
                         {
                             ellipseline_intersections[ellipse.ellipse_id].Add(hit);
                         }
@@ -987,8 +1014,6 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             // Perform circle-circle intersection and splitting
             // Circle - Circle Intersection and Splitting
 
-            const double PT_TOL = 1e-6;  // Tolerance for deduplication of intersection points
-
             // Dictionary to store circle id and their corresponding intersecting param t values
             Dictionary<int, List<(double tSelf, double tOther, Vector2 point)>> circle_intersections = 
                 new Dictionary<int, List<(double tSelf, double tOther, Vector2 point)>>();
@@ -1007,27 +1032,38 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                 {
                     circle_store circle2 = circle_data.circleMap.ElementAt(j).Value;
 
-                    GetCircleCircleIntersectionParameters(circle1.circleCenterPt, (float)circle1.circleRadius, 
+                    Vector2 circle1_CenterPt = (circle1.circleCenterPt - geom_center) * model_scale;
+                    Vector2 circle2_CenterPt = (circle2.circleCenterPt - geom_center) * model_scale;
+
+                    float circle1_Radius = (float)(circle1.circleRadius * model_scale);
+                    float circle2_Radius = (float)(circle2.circleRadius * model_scale);
+
+
+                    GetCircleCircleIntersectionParameters(circle1_CenterPt, circle1_Radius, 
                                                 (float)circle1.startAngle, (float)circle1.endAngle,
-                                                 circle2.circleCenterPt, (float)circle2.circleRadius, 
+                                                 circle2_CenterPt, circle2_Radius, 
                                                  (float)circle2.startAngle, (float)circle2.endAngle,
                                                  out List<double> t1, out List<double> t2,
-                                                 out List<Vector2> pts);
+                                                 out List<Vector2> pts, PT_TOL);
 
 
                     for(int k = 0; k< t1.Count; k++)
                     {
-                        (double t1, double t2, Vector2 point) hit_circle1 = (t1[k], t2[k], pts[k]);
+                        (double t1, double t2, Vector2 point) hit_circle1 = 
+                            (t1[k], t2[k], (pts[k] * (1.0f / model_scale)) + geom_center);
 
                         // For circle1, tSelf = t1[k]; for circle2, tSelf = t2[k].
-                        if (Math.Abs(hit_circle1.t1 - circle1.startAngle) > PT_TOL && Math.Abs(hit_circle1.t1 - circle1.endAngle) > PT_TOL)
+                        if (Math.Abs(hit_circle1.t1 - circle1.startAngle) > PT_TOL && 
+                            Math.Abs(hit_circle1.t1 - circle1.endAngle) > PT_TOL)
                         {
                             circle_intersections[circle1.circle_id].Add(hit_circle1);
                         }
 
-                        (double t1, double t2, Vector2 point) hit_circle2 = (t2[k], t1[k], pts[k]);
+                        (double t1, double t2, Vector2 point) hit_circle2 = 
+                            (t2[k], t1[k], (pts[k] * (1.0f / model_scale)) + geom_center);
 
-                        if (Math.Abs(hit_circle2.t1 - circle2.startAngle) > PT_TOL && Math.Abs(hit_circle2.t1 - circle2.endAngle) > PT_TOL)
+                        if (Math.Abs(hit_circle2.t1 - circle2.startAngle) > PT_TOL && 
+                            Math.Abs(hit_circle2.t1 - circle2.endAngle) > PT_TOL)
                         {
                             circle_intersections[circle2.circle_id].Add(hit_circle2);
                         }
@@ -1196,8 +1232,6 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             // Perform circle-ellipse intersection and splitting
             // Circle - Ellipse Intersection and Splitting
 
-            const double PT_TOL = 1e-6;  // Tolerance for deduplication of intersection points
-
             // Dictionary to store Circle id, ellipse id and their corresponding intersecting param t values
             Dictionary<int, List<(double tCircle, double tEllipse, Vector2 point)>> circleellipse_intersections =
                 new Dictionary<int, List<(double tCircle, double tEllipse, Vector2 point)>>();
@@ -1230,25 +1264,37 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                     List<double> ellipse_intersection_param_t = new List<double>();
                     List<Vector2> intersection_points = new List<Vector2>();
 
-                    GetCircleEllipseIntersectionParameters(circle.circleCenterPt, (float)circle.circleRadius,
+
+                    Vector2 circle_CenterPt = (circle.circleCenterPt - geom_center) * model_scale;
+                    float circle_Radius = (float)(circle.circleRadius * model_scale);
+
+                    Vector2 ellipse_CenterPt = (ellipse.ellipseCenterPt - geom_center) * model_scale;
+                    float ellipse_MajorAxis = (float)(ellipse.ellipseMajorAxis * model_scale);
+                    float ellipse_MinorAxis = (float)(ellipse.ellipseMinorAxis * model_scale);
+
+
+                    GetCircleEllipseIntersectionParameters(circle_CenterPt, circle_Radius,
                         (float)circle.startAngle, (float)circle.endAngle,
-                        ellipse.ellipseCenterPt, (float)ellipse.ellipseMajorAxis,
-                        (float)ellipse.ellipseMinorAxis, (float)ellipse.ellipseRotationAngle,
+                        ellipse_CenterPt, ellipse_MajorAxis,
+                        ellipse_MinorAxis, (float)ellipse.ellipseRotationAngle,
                         (float)ellipse.startParameter, (float)ellipse.endParameter,
-                        out circle_intersection_param_t, out ellipse_intersection_param_t, out intersection_points);
+                        out circle_intersection_param_t, out ellipse_intersection_param_t, out intersection_points, PT_TOL);
 
 
                     for (int k = 0; k < circle_intersection_param_t.Count; k++)
                     {
                         (double tCircle, double tEllipse, Vector2 point) hit =
-                            (circle_intersection_param_t[k], ellipse_intersection_param_t[k], intersection_points[k]);
+                            (circle_intersection_param_t[k], ellipse_intersection_param_t[k], 
+                            (intersection_points[k] * (1.0f / model_scale)) + geom_center);
 
-                        if(Math.Abs(hit.tCircle - circle.startAngle) > PT_TOL && Math.Abs(hit.tCircle - circle.endAngle) > PT_TOL)
+                        if(Math.Abs(hit.tCircle - circle.startAngle) > PT_TOL && 
+                            Math.Abs(hit.tCircle - circle.endAngle) > PT_TOL)
                         {
                             circleellipse_intersections[circle.circle_id].Add(hit);
                         }
 
-                        if (Math.Abs(hit.tEllipse - ellipse.startParameter) > PT_TOL && Math.Abs(hit.tEllipse - ellipse.endParameter) > PT_TOL)
+                        if (Math.Abs(hit.tEllipse - ellipse.startParameter) > PT_TOL && 
+                            Math.Abs(hit.tEllipse - ellipse.endParameter) > PT_TOL)
                         {
                             ellipsecircle_intersections[ellipse.ellipse_id].Add(hit);
                         }
@@ -1586,8 +1632,6 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             // Perform ellipse-ellipse intersection and splitting
             // Ellipse - Ellipse Intersection and Splitting
 
-            const double PT_TOL = 1e-6;  // Tolerance for deduplication of intersection points
-
             // Dictionary to store ellipse id and their corresponding intersecting param t values
             Dictionary<int, List<(double tSelf, double tOther, Vector2 point)>> ellipse_intersections =
                 new Dictionary<int, List<(double tSelf, double tOther, Vector2 point)>>();
@@ -1606,28 +1650,41 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                 {
                     ellipse_store ellipse2 = ellipse_data.ellipseMap.ElementAt(j).Value;
 
-                    GetEllipseEllipseIntersectionParameters(ellipse1.ellipseCenterPt, (float)ellipse1.ellipseMajorAxis,
-                                                (float)ellipse1.ellipseMinorAxis, (float)ellipse1.ellipseRotationAngle,
+                    Vector2 ellipse1_CenterPt = (ellipse1.ellipseCenterPt - geom_center) * model_scale;
+                    float ellipse1_MajorAxis = (float)(ellipse1.ellipseMajorAxis * model_scale);
+                    float ellipse1_MinorAxis = (float)(ellipse1.ellipseMinorAxis * model_scale);
+
+                    Vector2 ellipse2_CenterPt = (ellipse2.ellipseCenterPt - geom_center) * model_scale;
+                    float ellipse2_MajorAxis = (float)(ellipse2.ellipseMajorAxis * model_scale);
+                    float ellipse2_MinorAxis = (float)(ellipse2.ellipseMinorAxis * model_scale);
+
+
+
+                    GetEllipseEllipseIntersectionParameters(ellipse1_CenterPt, ellipse1_MajorAxis,
+                                                ellipse1_MinorAxis, (float)ellipse1.ellipseRotationAngle,
                                                 (float)ellipse1.startParameter, (float)ellipse1.endParameter,
-                                                 ellipse2.ellipseCenterPt, (float)ellipse2.ellipseMajorAxis,
-                                                 (float)ellipse2.ellipseMinorAxis, (float)ellipse2.ellipseRotationAngle,
+                                                 ellipse2_CenterPt, ellipse2_MajorAxis,
+                                                 ellipse2_MinorAxis, (float)ellipse2.ellipseRotationAngle,
                                                  (float)ellipse2.startParameter, (float)ellipse2.endParameter,
                                                  out List<double> t1, out List<double> t2,
-                                                 out List<Vector2> pts);
+                                                 out List<Vector2> pts, PT_TOL);
 
 
                     for (int k = 0; k < t1.Count; k++)
                     {
 
-                        (double t1, double t2, Vector2 point) hit = (t1[k], t2[k], pts[k]);
+                        (double t1, double t2, Vector2 point) hit = 
+                            (t1[k], t2[k], (pts[k] * (1.0f/ model_scale)) + geom_center);
 
                         // For ellipse1, tSelf = t1[k]; for ellipse2, tSelf = t2[k].
-                        if (Math.Abs(hit.t1 - ellipse1.startParameter) > PT_TOL && Math.Abs(hit.t1 - ellipse1.endParameter) > PT_TOL)
+                        if (Math.Abs(hit.t1 - ellipse1.startParameter) > PT_TOL && 
+                            Math.Abs(hit.t1 - ellipse1.endParameter) > PT_TOL)
                         {
                             ellipse_intersections[ellipse1.ellipse_id].Add((t1[k], t2[k], pts[k]));
                         }
 
-                        if (Math.Abs(hit.t2 - ellipse2.startParameter) > PT_TOL && Math.Abs(hit.t2 - ellipse2.endParameter) > PT_TOL)
+                        if (Math.Abs(hit.t2 - ellipse2.startParameter) > PT_TOL && 
+                            Math.Abs(hit.t2 - ellipse2.endParameter) > PT_TOL)
                         {
                             ellipse_intersections[ellipse2.ellipse_id].Add((t2[k], t1[k], pts[k]));
                         }
@@ -1835,7 +1892,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         public static void GetLineLineIntersectionParameters(
             Vector2 p1, Vector2 p2, Vector2 p3, Vector2 p4, 
             out List<double> t1, out List<double> t2, out List<Vector2> point,
-            double eps = 1e-9)
+            double eps = 1e-6)
         {
 
             t1 = new List<double>();
@@ -1886,7 +1943,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         // Returns the roots (0, 1, or 2) in ascending order.
         // Collapses a tangent to a single root. Returns 0 for a miss or degenerate segment.
         private static int SolveLineCircle(Vector2 start, Vector2 end, Vector2 center, float radius,
-            out double t0, out double t1, double eps = 1e-9)
+            out double t0, out double t1, double eps = 1e-6)
         {
             t0 = t1 = 0.0;
 
@@ -1956,7 +2013,8 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             Vector2 center, float radius, float startAngle, float endAngle,
             out List<double> line_intersection_param_t,
             out List<double> circle_intersection_param_t,
-            out List<Vector2> intersection_points)
+            out List<Vector2> intersection_points,
+            double eps = 1e-6)
         {
 
             // Local lists — these are what TryHit appends to.
@@ -1964,7 +2022,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             var tCircleList = new List<double>();
             var pointsList = new List<Vector2>();
 
-            int n = SolveLineCircle(start, end, center, radius, out double t0, out double t1);
+            int n = SolveLineCircle(start, end, center, radius, out double t0, out double t1, eps);
             if (n == 0)
             {
                 // Must still assign the out parameters.
@@ -1976,7 +2034,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
             Vector2 d = end - start;
             const double TWO_PI = 2.0 * Math.PI;
-            const double ANG_EPS = 1e-6;   // angular tolerance, radians
+            double ANG_EPS = eps;   // angular tolerance, radians
 
             double rawSweep = (double)endAngle - (double)startAngle;
 
@@ -2014,6 +2072,13 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                 if (rel > sweep + ANG_EPS) return;
 
                 double thetaUnrolled = (double)startAngle + rel;
+
+                if (thetaUnrolled < (double)startAngle - ANG_EPS) return;
+                if (thetaUnrolled > (double)startAngle + sweep + ANG_EPS) return;
+
+                thetaUnrolled -= TWO_PI * Math.Floor(thetaUnrolled / TWO_PI);  // now in [0, 2π)
+
+                if(thetaUnrolled == 0.0) thetaUnrolled += TWO_PI;
 
                 Vector2 P_circle = new Vector2(
                     (float)(center.X + radius * Math.Cos(thetaUnrolled)),
@@ -2078,7 +2143,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         private static int SolveLineEllipse(
             Vector2 start, Vector2 end, Vector2 center,
             float MajorAxis, float MinorAxis, float ellipseRotationAngle_rad,
-            out double t0, out double t1, double eps = 1e-9)
+            out double t0, out double t1, double eps = 1e-6)
         {
             t0 = t1 = 0.0;
 
@@ -2147,7 +2212,8 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             float startAngle, float endAngle,
             out List<double> line_intersection_param_t,
             out List<double> ellipse_intersection_param_t,
-            out List<Vector2> intersection_points)
+            out List<Vector2> intersection_points,
+            double eps = 1e-6)
         {
 
             // Local lists — these are what TryHit appends to.
@@ -2157,7 +2223,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
 
             int n = SolveLineEllipse(start, end, center, MajorAxis, MinorAxis, 
-                ellipseRotationAngle, out double t0, out double t1);
+                ellipseRotationAngle, out double t0, out double t1, eps);
 
             if (n == 0)
             {
@@ -2170,7 +2236,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
             Vector2 d = end - start;
             const double TWO_PI = 2.0 * Math.PI;
-            const double ANG_EPS = 1e-6;   // angular tolerance, radians
+            double ANG_EPS = eps;   // angular tolerance, radians
 
             double rawSweep = (double)endAngle - (double)startAngle;
 
@@ -2218,9 +2284,13 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                 if (rel > sweep + ANG_EPS) return;
 
                 double thetaUnrolled = (double)startAngle + rel;
-
+              
                 if (thetaUnrolled < (double)startAngle - ANG_EPS) return;
                 if (thetaUnrolled > (double)startAngle + sweep + ANG_EPS) return;
+
+                thetaUnrolled -= TWO_PI * Math.Floor(thetaUnrolled / TWO_PI);  // now in [0, 2π)
+
+                if (thetaUnrolled == 0.0) thetaUnrolled += TWO_PI;
 
                 // For the shared point, use P_line directly. P_line is on the ellipse
                 // (up to double-precision rounding), and the ellipse's PointAt would
@@ -2257,7 +2327,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         private static bool TryIntersectTwoCircles(
             Vector2 c1, double r1, Vector2 c2, double r2,
             out Vector2 p0, out Vector2 p1, out bool hasSecond,
-            double eps = 1e-9)
+            double eps = 1e-6)
         {
             p0 = p1 = default;
             hasSecond = false;
@@ -2351,10 +2421,11 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             Vector2 center2, float radius2,
             float startAngle2, float endAngle2,
             out List<double> t1, out List<double> t2,
-            out List<Vector2> pts)
+            out List<Vector2> pts,
+            double eps = 1e-6)
         {
 
-            const double PT_TOL = 1e-6;   // tolerance for deduping near-duplicate points
+            // const double PT_TOL = 1e-6;   // tolerance for deduping near-duplicate points
 
             // Local lists — these are what TryHit appends to.
             var tCircle1 = new List<double>();
@@ -2365,7 +2436,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             double dcx = center2.X - center1.X, dcy = center2.Y - center1.Y;
             double dc = Math.Sqrt(dcx * dcx + dcy * dcy);
 
-            if (dc < PT_TOL && Math.Abs(radius1 - radius2) < PT_TOL)
+            if (dc < eps && Math.Abs(radius1 - radius2) < eps)
             {
                 // Coincident circles are unsupported; deduplicate upstream.
                 t1 = tCircle1;
@@ -2376,7 +2447,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
             if (!TryIntersectTwoCircles(center1, radius1, center2, radius2,
                                         out Vector2 p0, out Vector2 p1,
-                                        out bool hasSecond, PT_TOL))
+                                        out bool hasSecond, eps))
             {
                 t1 = tCircle1;
                 t2 = tCircle2;
@@ -2385,7 +2456,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             }
 
             const double TWO_PI = 2.0 * Math.PI;
-            const double ANG_EPS = 1e-6;   // angular tolerance, radians
+            double ANG_EPS = eps;   // angular tolerance, radians
 
             // Arc sweeps (CCW, in [0, 2π]).
             double rawsweep1 = (double)endAngle1 - (double)startAngle1;
@@ -2457,7 +2528,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         private static List<double> SolveCircleEllipse(
             Vector2 circleCenter, double circleRadius,
             Vector2 ellipseCenter, double a, double b, double rotation,
-            double eps = 1e-9)
+            double eps = 1e-6)
         {
             var hits = new List<double>();
             if (circleRadius < eps || a < eps || b < eps) return hits;
@@ -2547,10 +2618,11 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             float ellipseStartParameter, float ellipseEndParameter,
             out List<double> circle_intersection_param_theta,
             out List<double> ellipse_intersection_param_u,
-            out List<Vector2> intersection_points)
+            out List<Vector2> intersection_points,
+            double eps = 1e-6)
         {
             
-            const double PT_TOL = 1e-6;   // tolerance for deduping near-duplicate points
+            // const double PT_TOL = 1e-6;   // tolerance for deduping near-duplicate points
 
             // Local lists — these are what TryHit appends to.
             var tCircle = new List<double>();
@@ -2559,11 +2631,11 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
             var thetas = SolveCircleEllipse(
                 circleCenter, circleRadius,
-                ellipseCenter, ellipseMajorAxis, ellipseMinorAxis, ellipseRotationAngle, PT_TOL);
+                ellipseCenter, ellipseMajorAxis, ellipseMinorAxis, ellipseRotationAngle, eps);
 
             // Sweeps (CCW).
             const double TWO_PI = 2.0 * Math.PI;
-            const double ANG_EPS = 1e-6;   // angular tolerance, radians
+            double ANG_EPS = eps;   // angular tolerance, radians
 
 
             double rawsweepCircle = (double)circleEndAngle - (double)circleStartAngle;
@@ -2653,7 +2725,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         private static List<double> SolveEllipseEllipse(
             Vector2 c1, double a1, double b1, double rot1,
             Vector2 c2, double a2, double b2, double rot2,
-            double eps = 1e-9)
+            double eps = 1e-6)
         {
             var hits = new List<double>();
             if (a1 < eps || b1 < eps || a2 < eps || b2 < eps) return hits;
@@ -2772,10 +2844,11 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                                             Vector2 center2, float a2, float b2, float rotation2,
                                             float startParam2, float endParam2,
                                              out List<double> t1, out List<double> t2,
-                                             out List<Vector2> pts)
+                                             out List<Vector2> pts,
+                                             double eps = 1e-6)
         {
 
-            const double PT_TOL = 1e-6;   // tolerance for deduping near-duplicate points
+            // const double PT_TOL = 1e-6;   // tolerance for deduping near-duplicate points
 
             // Local lists — these are what TryHit appends to.
             var tEllipse1 = new List<double>();
@@ -2784,7 +2857,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
             var us = SolveEllipseEllipse(
                 center1, a1, b1, rotation1,
-                center2, a2, b2, rotation2, PT_TOL);
+                center2, a2, b2, rotation2, eps);
 
             if (us.Count == 0)
             {
@@ -2804,7 +2877,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
             // Sweeps.
             const double TWO_PI = 2.0 * Math.PI;
-            const double ANG_EPS = 1e-6;   // angular tolerance, radians
+            double ANG_EPS = eps;   // angular tolerance, radians
 
             double rawsweep1 = (double)endParam1 - (double)startParam1;
             double sweep1;

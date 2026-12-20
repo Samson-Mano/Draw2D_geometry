@@ -24,8 +24,13 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
         public HashSet<int> selected_surface_ids { get; } = new HashSet<int>();
 
+        public planargraph_store planargraph;
 
-      public planargraph_store planargraph;
+
+
+        Vector2 geometry_center = new Vector2(0.0f, 0.0f);
+        double model_scale_factor = 1.0;
+
 
         public drawingdata_store()
         {
@@ -78,9 +83,12 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
         public void create_regions()
         {
+            // Set the model scale factor based on the geometry bounds
+            SetModelScaleFactor();
 
             // Perform intersection and splitting for lines, circles, and ellipses
-            IntersectionSplitting.Intersection_and_Splitting(ref line_data, ref circle_data, ref ellipse_data, ref spline_data);
+            IntersectionSplitting.Intersection_and_Splitting(ref line_data, ref circle_data, ref ellipse_data, ref spline_data, 
+                this.geometry_center, this.model_scale_factor);
 
             line_data.UpdateBuffers();
             circle_data.UpdateBuffers();
@@ -88,17 +96,52 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             spline_data.UpdateBuffers();
             
 
-            // string line_data_str = string.Join("\n", line_data.lineMap.Values.Select(ln => $"Line ID: {ln.line_id}, Start: {ln.lineStartPt}, End: {ln.lineEndPt}"));
+            string line_data_str = string.Join("\n", line_data.lineMap.Values.Select(ln => $"Line ID: {ln.line_id}, Start: {ln.lineStartPt}, End: {ln.lineEndPt}"));
 
             create_node_data();
 
 
-            // Create the planar graph halfedges and regions from the line, circle, ellipse, and spline data
-            planargraph = new planargraph_store(line_data, circle_data, ellipse_data, spline_data);
+           // Create the planar graph halfedges and regions from the line, circle, ellipse, and spline data
+           planargraph = new planargraph_store(line_data, circle_data, ellipse_data, spline_data, 
+              this.geometry_center, this.model_scale_factor);
 
 
 
         }
+
+
+
+        public void SetModelScaleFactor()
+        {
+
+            List<Vector2> scalingPoints = new List<Vector2>();
+
+            line_data.getModelScalingPoints(ref scalingPoints);
+            circle_data.getModelScalingPoints(ref scalingPoints);
+            ellipse_data.getModelScalingPoints(ref scalingPoints);
+            spline_data.getModelScalingPoints(ref scalingPoints);
+
+
+
+            // Set the mesh boundaries
+            this.geometry_center = gvariables_static.FindGeometricCenter(scalingPoints);
+            Tuple<Vector2, Vector2> geom_extremes = gvariables_static.FindMinMaxXY(scalingPoints);
+
+
+            // Set the geometry bounds
+            Vector2 min_bounds = geom_extremes.Item1; // Minimum bound
+            Vector2 max_bounds = geom_extremes.Item2; // Maximum bound
+
+            Vector2 geom_bounds = max_bounds - min_bounds;
+
+            double max_dimension = Math.Max(geom_bounds.X, geom_bounds.Y);
+
+
+            // Scale the model to 100 x 100 units for intersection and splitting
+            this.model_scale_factor = 100.0 / max_dimension;
+
+        }
+
 
 
 

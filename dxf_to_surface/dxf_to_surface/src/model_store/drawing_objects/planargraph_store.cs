@@ -43,6 +43,10 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
         private bool IsEarcutRegionsSet = false;
 
+        private Vector2 geom_center;
+        private float model_scale;
+
+
 
         public planargraph_store()
         {
@@ -53,8 +57,14 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         public planargraph_store(linelist_store line_data,
             circlelist_store circle_data,
             ellipselist_store ellipse_data,
-            splinelist_store spline_data)
+            splinelist_store spline_data, 
+            Vector2 geometry_center, double model_scale_factor)
         {
+            
+            this.geom_center = geometry_center;
+            this.model_scale = (float)model_scale_factor;
+
+
             // ---- Lines ----
             foreach (var line in line_data.lineMap.Values)
             {
@@ -163,8 +173,8 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             // Create regions from half-edges for closed loops of half-edges (start/end points coincide)
             AddClosedHalfEdgesLoop();
 
-           // // Nesting of regions
-           //  PerformRegionNesting();
+            // // Nesting of regions
+            //  PerformRegionNesting();
 
             // Set the EarCut regions for triangulation and rendering
             IsEarcutRegionsSet = false;
@@ -189,8 +199,8 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                 }
             }
 
-            if(he.Kind == PrimitiveKind.Spline)
-            { 
+            if (he.Kind == PrimitiveKind.Spline)
+            {
                 if (he.Spline != null)
                 {
                     he.Spline.BuildArcLengthTable();
@@ -251,8 +261,8 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
             // Each node records only its OUTGOING half-edges.
             vStart.OutgoingHalfEdgesId.Add(he.HalfEdgeId);  // outgoing from start
-                                       // Do NOT add to vEnd.HalfEdges here: those are "outgoing" lists.
-                                       // The twin (added later) will populate vEnd.HalfEdges when created.
+                                                            // Do NOT add to vEnd.HalfEdges here: those are "outgoing" lists.
+                                                            // The twin (added later) will populate vEnd.HalfEdges when created.
 
             vEnd.OutgoingHalfEdgesId.Add(twinhe.HalfEdgeId);  // outgoing from end
 
@@ -262,10 +272,15 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
         private node_point_store GetOrCreateNode(Vector2 p)
         {
-            const double PT_TOL = 1e-4;
+            const double PT_TOL = 1e-3;
 
-            long bx = (long)Math.Round(p.X / PT_TOL);
-            long by = (long)Math.Round(p.Y / PT_TOL);
+            // Scale the point to the model's scale and center for bucketing
+            double sx = (p.X - geom_center.X) * model_scale;
+            double sy = (p.Y - geom_center.Y) * model_scale;
+
+
+            long bx = (long)Math.Round(sx / PT_TOL);
+            long by = (long)Math.Round(sy / PT_TOL);
 
             for (int dx = -1; dx <= 1; dx++)
             {
@@ -276,7 +291,12 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                     foreach (var id in list)
                     {
                         var n = NodePoints[id];
-                        if ((n.Point - p).Length <= PT_TOL) return n;
+
+                        double nx = (n.Point.X - geom_center.X) * model_scale;
+                        double ny = (n.Point.Y - geom_center.Y) * model_scale;
+                        double ddx = nx - sx, ddy = ny - sy;
+
+                        if (ddx * ddx + ddy * ddy <= PT_TOL * PT_TOL) return n;
                     }
                 }
             }
@@ -518,9 +538,9 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                     if (faceVisited.Add(cur) == false)
                     {
                         // If we return to the starting id, the face closed.
-                        if (cur == he.HalfEdgeId) 
-                        { 
-                            closed = true; 
+                        if (cur == he.HalfEdgeId)
+                        {
+                            closed = true;
                         }
                         break;
                     }
@@ -534,7 +554,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                     // The face did not close properly, or there are no half-edges in the face. Skip this face.
                     continue;
                 }
-                    
+
 
                 // Signed area: discard infinite face (negative or near-zero).
                 double area = SignedAreaOfRing(halfedge_dict, ringIds);
@@ -547,9 +567,9 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                 {
                     loopHalfEdges.Add(halfedge_dict[id]);
                 }
-                
+
                 region_store region = new region_store { RegionId = Regions.Count };
-                region.AddOuterRing(loopHalfEdges);  
+                region.AddOuterRing(loopHalfEdges);
                 Regions.Add(region);
             }
 
@@ -618,7 +638,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             public region_store Region;
             public double SignedArea;
 
-            public List<Vector2> InteriorPts = new List<Vector2>()  ;  // a point inside the face, for nesting tests
+            public List<Vector2> InteriorPts = new List<Vector2>();  // a point inside the face, for nesting tests
         }
 
 
@@ -688,7 +708,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             const int SEGMENTS_PER_LINE = 1; // for sampling curves into points
             double lineparam_t_interval = 1.0 / (double)SEGMENTS_PER_LINE;
 
-            const int SEGMENTS_PER_CURVE = 256; // for sampling curves into points
+            const int SEGMENTS_PER_CURVE = 100; // for sampling curves into points 256
             double curveparam_t_interval = 1.0 / (double)SEGMENTS_PER_CURVE;
 
             double t = 0.0;
@@ -702,19 +722,11 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
                 foreach (halfedge_store he in r.OuterRing)
                 {
-                    if(he.Kind == PrimitiveKind.Line)
+                    if (he.Kind == PrimitiveKind.Line)
                     {
                         for (int i = 1; i <= SEGMENTS_PER_LINE; i++)
                         {
-                            if (he.Reversed == true)
-                            {
-                                t = 1.0 - (double)i * lineparam_t_interval;
-                            }
-                            else
-                            {
-                                t = (double)i * lineparam_t_interval;
-                            }
-
+                            t = (double)i * lineparam_t_interval;
                             outerRing.Add(he.PointAt(t));
                         }
                     }
@@ -722,15 +734,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                     {
                         for (int i = 1; i <= SEGMENTS_PER_CURVE; i++)
                         {
-                            if (he.Reversed == true)
-                            {
-                                t = 1.0 - (double)i * curveparam_t_interval;
-                            }
-                            else
-                            {
-                                t = (double)i * curveparam_t_interval;
-                            }
-
+                            t = (double)i * curveparam_t_interval;
                             outerRing.Add(he.PointAt(t));
                         }
                     }
@@ -754,15 +758,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                         {
                             for (int i = 1; i <= SEGMENTS_PER_LINE; i++)
                             {
-                                if (he.Reversed == true)
-                                {
-                                    t = 1.0 - (double)i * lineparam_t_interval;
-                                }
-                                else
-                                {
-                                    t = (double)i * lineparam_t_interval;
-                                }
-
+                                t = (double)i * lineparam_t_interval;
                                 innerRingPoints.Add(he.PointAt(t));
                             }
                         }
@@ -770,15 +766,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                         {
                             for (int i = 1; i <= SEGMENTS_PER_CURVE; i++)
                             {
-                                if (he.Reversed == true)
-                                {
-                                    t = 1.0 -(double)i * curveparam_t_interval;
-                                }
-                                else
-                                {
-                                    t =  (double)i * curveparam_t_interval;
-                                }
-
+                                t = (double)i * curveparam_t_interval;
                                 innerRingPoints.Add(he.PointAt(t));
                             }
                         }
@@ -845,7 +833,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             foreach (var he in region.OuterRing)
             {
 
-                if(isIsolatedClosedPrimitive(he))
+                if (isIsolatedClosedPrimitive(he))
                 {
                     // Closed primitives (full circles, full ellipses, closed splines) 
                     interiorPoints.Add(he.PointAt(0.0));
