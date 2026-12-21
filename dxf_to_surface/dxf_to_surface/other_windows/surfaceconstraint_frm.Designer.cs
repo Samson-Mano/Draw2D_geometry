@@ -51,7 +51,7 @@
             this.circleSelectionToolStripMenuItem});
             this.menuStrip1.Location = new System.Drawing.Point(0, 0);
             this.menuStrip1.Name = "menuStrip1";
-            this.menuStrip1.Size = new System.Drawing.Size(689, 28);
+            this.menuStrip1.Size = new System.Drawing.Size(862, 28);
             this.menuStrip1.TabIndex = 7;
             this.menuStrip1.Text = "menuStrip1";
             // 
@@ -91,7 +91,7 @@
             this.dataGridView_surfacedata.ReadOnly = true;
             this.dataGridView_surfacedata.RowHeadersWidth = 51;
             this.dataGridView_surfacedata.RowTemplate.Height = 24;
-            this.dataGridView_surfacedata.Size = new System.Drawing.Size(665, 544);
+            this.dataGridView_surfacedata.Size = new System.Drawing.Size(838, 544);
             this.dataGridView_surfacedata.TabIndex = 8;
             // 
             // Column_surfaceids
@@ -146,7 +146,7 @@
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(11F, 20F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            this.ClientSize = new System.Drawing.Size(689, 596);
+            this.ClientSize = new System.Drawing.Size(862, 596);
             this.Controls.Add(this.dataGridView_surfacedata);
             this.Controls.Add(this.menuStrip1);
             this.Font = new System.Drawing.Font("Verdana", 10.2F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));

@@ -102,12 +102,34 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             _triangulationIndices = Earcut.earcut(flattenedVertices, holeIndices.ToArray(), 2);
             // Every 3 indices form a triangle
 
+
+            // Find the indices required for triangulation
+            HashSet<int> uniqueIndices = new HashSet<int>(_triangulationIndices);
+            uniqueIndices.OrderBy(i => i); // Sort the indices in ascending order
+
+
             //____________________________________________________________________________________________
             // Form the triangles from the indices and store them in _triangulationVertices
-            foreach (int idx in _triangulationIndices)
+
+            Dictionary<int, int> indices_to_orderedid = new Dictionary<int, int>();
+            int k = 0;
+            foreach (int idx in uniqueIndices)
             {
-                _triangulationVertices[idx] = verticesForTriangulation[idx];
+                _triangulationVertices[k] = verticesForTriangulation[idx];
+                indices_to_orderedid[idx] = k; // Map the original index to the ordered index
+
+                k++;
             }
+
+
+            // Update the triangulation indices to refer to the ordered indices
+            for (k = 0; k < _triangulationIndices.Count; k++)
+            {
+                int idx = _triangulationIndices[k];
+                int orderedId = indices_to_orderedid[idx];
+                _triangulationIndices[k] = orderedId;
+            }
+
 
             // Update the buffers for rendering
             UpdateBuffers();

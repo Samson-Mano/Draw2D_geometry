@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Dynamic;
 using System.Linq;
+using System.Net.NetworkInformation;
 using System.Text;
 using System.Threading.Tasks;
 
@@ -173,8 +174,8 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             // Create regions from half-edges for closed loops of half-edges (start/end points coincide)
             AddClosedHalfEdgesLoop();
 
-            // // Nesting of regions
-            //  PerformRegionNesting();
+            // Nesting of regions
+            PerformRegionNesting();
 
             // Set the EarCut regions for triangulation and rendering
             IsEarcutRegionsSet = false;
@@ -638,7 +639,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             public region_store Region;
             public double SignedArea;
 
-            public List<Vector2> InteriorPts = new List<Vector2>();  // a point inside the face, for nesting tests
+            public Vector2 InteriorPt;  // a point inside the face, for nesting tests
         }
 
 
@@ -656,28 +657,37 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                     SignedArea = area
                 };
                 // Compute interior points for the face (for nesting tests)
-                List<Vector2> interiorPts = GetInteriorPoints(region);
-                face.InteriorPts.AddRange(interiorPts);
+                face.InteriorPt = GetInteriorPoint(region);
                 faceList.Add(face);
             }
 
             // 2. Sort descending by area (largest first).
             faceList.Sort((a, b) => Math.Abs(b.SignedArea).CompareTo(Math.Abs(a.SignedArea)));
 
-            // 3. Find the smallest containing parent for each face.
-            for (int i = 0; i < faceList.Count; i++)
+            // Reset all links before building them
+            foreach (var face in faceList)
             {
-                faceList[i].Region.Parent = null;
-                for (int j = 0; j < i; j++)
+                face.Region.Parent = null;
+                face.Region.Children = new List<region_store>();
+            }
+
+
+            // 3. Find the smallest containing parent for each face.
+            for (int i = 1; i < faceList.Count; i++)
+            {
+                var child = faceList[i].Region;
+
+                for (int j = i - 1; j >= 0; j--)   // smallest of the larger faces first
                 {
-                    if (IsAllPointsInRing(faceList[i].InteriorPts, faceList[j].Region.OuterRing))
+                    if (IsPointInRing(faceList[i].InteriorPt, faceList[j].Region.OuterRing))
                     {
-                        faceList[i].Region.Parent = faceList[j].Region;
+                        child.Parent = faceList[j].Region;
+                        child.Parent.Children.Add(child);
                         break;
                     }
                 }
-                faceList[i].Region.Parent?.Children.Add(faceList[i].Region);
             }
+
 
             // 4. Assign holes: for each region at odd depth, its twin cycle is a hole of its parent.
             foreach (var r in Regions)
@@ -824,41 +834,91 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
 
 
-        private List<Vector2> GetInteriorPoints(region_store region)
+        private Vector2 GetInteriorPoint(region_store region)
         {
-            // return points on the boundary of the region, for nesting tests.
-            // For closed primitives, sample 4 points around the curve.
-            List<Vector2> interiorPoints = new List<Vector2>();
+            // return a point on the boundary of the region, for nesting tests.
 
-            foreach (var he in region.OuterRing)
+            const int SEGMENTS_PER_LINE = 1; // for sampling curves into points
+            double lineparam_t_interval = 1.0 / (double)SEGMENTS_PER_LINE;
+
+            const int SEGMENTS_PER_CURVE = 32; // for sampling curves into points 32
+            double curveparam_t_interval = 1.0 / (double)SEGMENTS_PER_CURVE;
+
+            double t = 0.0;
+
+            var points = new List<Vector2>();
+
+            foreach (halfedge_store he in region.OuterRing)
             {
-
-                if (isIsolatedClosedPrimitive(he))
+                if (he.Kind == PrimitiveKind.Line)
                 {
-                    // Closed primitives (full circles, full ellipses, closed splines) 
-                    interiorPoints.Add(he.PointAt(0.0));
-                    interiorPoints.Add(he.PointAt(0.25));
-                    interiorPoints.Add(he.PointAt(0.5));
-                    interiorPoints.Add(he.PointAt(0.75));
-
-                    continue;
+                    for (int i = 1; i <= SEGMENTS_PER_LINE; i++)
+                    {
+                        t = (double)i * lineparam_t_interval;
+                        points.Add(he.PointAt(t));
+                    }
                 }
-
-                interiorPoints.Add(he.PointAt(0.25));
-                interiorPoints.Add(he.PointAt(0.5));
-                interiorPoints.Add(he.PointAt(0.75));
+                else if (he.Kind == PrimitiveKind.Circle || he.Kind == PrimitiveKind.Ellipse || he.Kind == PrimitiveKind.Spline)
+                {
+                    for (int i = 1; i <= SEGMENTS_PER_CURVE; i++)
+                    {
+                        t = (double)i * curveparam_t_interval;
+                        points.Add(he.PointAt(t));
+                    }
+                }
 
             }
 
-            return interiorPoints;
+
+
+            // Put the scan line in the largest vertical gap, away from all vertices
+            var ys = points.Select(v => v.Y).OrderBy(v => v).ToList();
+            int k = 0;
+            for (int i = 1; i + 1 < ys.Count; i++)
+            {
+                if (ys[i + 1] - ys[i] > ys[k + 1] - ys[k])
+                {
+                    k = i;
+                }
+            }
+                
+            float y = 0.5f * (ys[k] + ys[k + 1]);
+
+            // Crossings against true edges.
+            var xs = new List<float>();
+            for (int i = 0, j = points.Count - 1; i < points.Count; j = i++)
+            {
+                Vector2 a = points[j], b = points[i];
+                if ((a.Y > y) != (b.Y > y))
+                {
+                    xs.Add(a.X + (y - a.Y) * (b.X - a.X) / (b.Y - a.Y));
+                }
+            }
+            xs.Sort();
+
+            if (xs.Count < 2) return points[0];
+
+            // Widest interior span.
+            int best = 0;
+            for (int i = 2; i + 1 < xs.Count; i += 2)
+            {
+                if (xs[i + 1] - xs[i] > xs[best + 1] - xs[best])
+                {
+                    best = i;
+                }
+            }
+
+            return new Vector2(0.5f * (xs[best] + xs[best + 1]), y);
         }
+
+
 
         /// <summary>
         /// Returns true if `pt` is strictly inside the simple closed ring (outer ring only;
         /// ignores holes). Uses ray casting with a horizontal ray towards +X, sampled per
         /// half-edge with adaptive density.
         /// </summary>
-        private bool PointInRing(Vector2 pt, List<halfedge_store> ring)
+        private bool IsPointInRing(Vector2 pt, List<halfedge_store> ring)
         {
             int crossings = 0;
 
@@ -893,16 +953,16 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             return (crossings & 1) == 1;
         }
 
-        /// <summary>
-        /// Returns true if ALL points are inside the ring. (Debug helper; not used for nesting.)
-        /// </summary>
-        private bool IsAllPointsInRing(List<Vector2> points, List<halfedge_store> ring)
-        {
-            foreach (var pt in points)
-                if (!PointInRing(pt, ring))
-                    return false;
-            return true;
-        }
+        ///// <summary>
+        ///// Returns true if ALL points are inside the ring. (Debug helper; not used for nesting.)
+        ///// </summary>
+        //private bool IsAllPointsInRing(List<Vector2> points, List<halfedge_store> ring)
+        //{
+        //    foreach (var pt in points)
+        //        if (!PointInRing(pt, ring))
+        //            return false;
+        //    return true;
+        //}
 
 
 

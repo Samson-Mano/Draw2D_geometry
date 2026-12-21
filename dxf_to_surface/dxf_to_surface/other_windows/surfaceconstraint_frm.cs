@@ -1,5 +1,6 @@
 ﻿using dxf_to_surface.src.global_variables;
 using dxf_to_surface.src.model_store;
+using dxf_to_surface.src.model_store.drawing_objects;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -54,8 +55,51 @@ namespace dxf_to_surface.other_windows
         {
 
             // Surface ID, Node Pt IDs, Outer Half edge IDs, Nested Surface IDs, Nested Half edge IDs, Surface Area
+            dataGridView_surfacedata.Rows.Clear();
 
 
+            foreach (region_store surface in model_data.drawing_data.planargraph.Regions)
+            {
+                int surfaceId = surface.RegionId;
+
+                // Get the Node Pt IDs for the surface
+                List<int> nodePtIds = new List<int>();
+                List<int> halfEdgeIds = new List<int>();
+                foreach (halfedge_store halfEdge in surface.OuterRing)
+                {
+                    nodePtIds.Add(halfEdge.startPtId);
+                    halfEdgeIds.Add(halfEdge.HalfEdgeId);
+                }
+
+                // Get the Nested Surface IDs and Nested Half edge IDs
+                List<int> nestedSurfaceIds = new List<int>();
+                List<List<int>> nestedHalfEdgeIds = new List<List<int>>();
+
+                foreach (region_store childSurface in surface.Children)
+                {
+                    nestedSurfaceIds.Add(childSurface.RegionId);
+                    List<int> childHalfEdgeIds = new List<int>();
+                    foreach (halfedge_store childHalfEdge in childSurface.OuterRing)
+                    {
+                        childHalfEdgeIds.Add(childHalfEdge.HalfEdgeId);
+                    }
+                    nestedHalfEdgeIds.Add(childHalfEdgeIds);
+                }
+
+                double surfaceArea = surface.SignedAreaOfRegion();
+
+                // Write the data to the DataGridView
+                dataGridView_surfacedata.Rows.Add(surfaceId,
+                            string.Join(", ", nodePtIds),
+                            string.Join(", ", halfEdgeIds),
+                            string.Join(", ", nestedSurfaceIds),
+                            string.Join(", ", nestedHalfEdgeIds.Select(ids => $"[{string.Join(", ", ids)}]")),
+                            surfaceArea);
+
+            }
+
+
+            dataGridView_surfacedata.Invalidate();
 
         }
 
