@@ -28,7 +28,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         private List<int> _triangulationIndices = new List<int>();
 
 
-        private int _regionId;
+        public int regionId;
 
         public List<Vector2> outerVertices; // CCW, defines the region
 
@@ -41,8 +41,15 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         private IndexBuffer _regionIBO;
 
 
+        private VertexArray _boundaryVAO;
+        private VertexBuffer _boundaryVBO;
+        private IndexBuffer _boundaryIBO;
+
+
+
+
         const float FACE_TRANSPARENCY_SCALE = 0.6f; // Transparency for the region face color
-        const int COLOR_OFFSET = 12; // Offset for color in the shader
+        const int COLOR_OFFSET = 20; // Offset for color in the shader
 
         private Shader _regionShader;
 
@@ -64,7 +71,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
         public void add_region(int regionId, List<Vector2> outerRing, List<List<Vector2>> innerRings)
         {
-            this._regionId = regionId;
+            this.regionId = regionId;
 
             // Add the outer ring vertices
             outerVertices.AddRange(outerRing);
@@ -149,7 +156,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
         private void InitializeBuffers()
         {
-            // Label buffer
+            // Region buffer
             _regionVAO = new VertexArray();
             _regionVBO = new VertexBuffer(10);
             _regionIBO = new IndexBuffer(10);
@@ -158,6 +165,16 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             regionLayout.AddFloat(2);  // Region vertex position (x, y)
 
             _regionVAO.Add_vertexBuffer(_regionVBO, regionLayout);
+
+            // Boundary buffer
+            _boundaryVAO = new VertexArray();
+            _boundaryVBO = new VertexBuffer(10);
+            _boundaryIBO = new IndexBuffer(10);
+
+            var boundaryLayout = new VertexBufferLayout();
+            boundaryLayout.AddFloat(2);  // Boundary vertex position (x, y)
+
+            _boundaryVAO.Add_vertexBuffer(_boundaryVBO, boundaryLayout);
 
         }
 
@@ -172,19 +189,22 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
             if(IsSelected == false)
             {
-                System.Drawing.Color faceColor = gvariables_static.ColorUtils.GetRandomColor(this._regionId + COLOR_OFFSET);
+                System.Drawing.Color faceColor = gvariables_static.ColorUtils.GetRandomColor(this.regionId + COLOR_OFFSET);
                 Vector4 faceVertexColor = new Vector4(faceColor.R/ 255.0f, faceColor.G/ 255.0f, faceColor.B/ 255.0f
                     , gvariables_static.geom_transparency * FACE_TRANSPARENCY_SCALE);
 
                 _regionShader.SetVector4("vertexColor", faceVertexColor);
+                _regionShader.SetFloat("IsSelected", 0.0f); // Not selected
             }
             else
             {
                 Vector3 selectedColor = gvariables_static.ColorUtils.get_SelectionPtColor();
+
                 Vector4 faceSelectedVertexColor = new Vector4(selectedColor.X, selectedColor.Y, selectedColor.Z, 
-                    gvariables_static.geom_transparency * FACE_TRANSPARENCY_SCALE);
+                    gvariables_static.geom_transparency * 1.0f);
 
                 _regionShader.SetVector4("vertexColor", faceSelectedVertexColor);
+                _regionShader.SetFloat("IsSelected", 1.0f); // Selected
 
             }
 
@@ -198,6 +218,38 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             
         }
 
+        public void paint_selected_region_boundary()
+        {
+            // Paint the boundary of the selected region
+            if (IsSelected == false)
+                return;
+
+
+            // Bind the shader
+            _regionShader.Bind();
+            _boundaryVAO.Bind();
+            _boundaryIBO.Bind();
+
+            // Vector3 selectedColor = gvariables_static.ColorUtils.get_SelectionPtColor();
+            System.Drawing.Color sysColor = System.Drawing.Color.White;
+            Vector3 selectedColor = new Vector3(sysColor.R / 255.0f, sysColor.G / 255.0f, sysColor.B / 255.0f);
+            Vector4 boundarySelectedVertexColor = new Vector4(selectedColor.X, selectedColor.Y, selectedColor.Z,
+                   gvariables_static.geom_transparency * 1.0f);
+
+            _regionShader.SetVector4("vertexColor", boundarySelectedVertexColor);
+            _regionShader.SetFloat("IsSelected", 1.0f); // Selected
+
+            GL.LineWidth(3.0f); // Set the line width for the boundary
+            // Draw the boundary as lines
+            GL.DrawElements(PrimitiveType.Lines, _boundaryIBO.BufferCount, DrawElementsType.UnsignedInt, 0);
+
+            GL.LineWidth(1.0f); // Reset the line width to default
+
+            _regionShader.UnBind();
+            _boundaryVAO.UnBind();
+            _boundaryIBO.UnBind();
+
+        }
 
 
         public void update_openTK_uniforms(drawing_events graphic_events_control)
@@ -251,6 +303,59 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             _regionVBO.ClearVertexBuffer();
             _regionVBO.AppendVertexBuffer(tri_vertices.ToArray());
 
+            //___________________________________________________________________________________________
+            // Update the boundary buffer for the outer ring
+
+            List<float> boundary_vertices = new List<float>();
+
+            foreach (Vector2 vertex in outerVertices)
+            {
+                boundary_vertices.Add(vertex.X);
+                boundary_vertices.Add(vertex.Y);
+            }
+
+            // Add the internal holes to the boundary vertices
+            foreach (List<Vector2> hole in innerVertices)
+            {
+                foreach (Vector2 vertex in hole)
+                {
+                    boundary_vertices.Add(vertex.X);
+                    boundary_vertices.Add(vertex.Y);
+                }
+            }
+
+
+            List<int> boundary_indices = new List<int>();
+
+            int td_id = 0;
+
+            for (int i = 0; i < outerVertices.Count; i++)
+            {
+                boundary_indices.Add(td_id);
+                boundary_indices.Add((td_id + 1) % outerVertices.Count);
+                td_id++;                    
+            }
+
+            // Add the internal holes to the boundary indices
+            foreach (List<Vector2> hole in innerVertices)
+            {
+                int holeStartId = td_id;
+                for (int i = 0; i < hole.Count; i++)
+                {
+                    boundary_indices.Add(td_id);
+                    boundary_indices.Add(holeStartId + (i + 1) % hole.Count);
+                    td_id++;
+                }
+            }
+
+
+            // Update the boundary index buffer
+            _boundaryIBO.ClearIndexBuffer();    
+            _boundaryIBO.AppendIndexBuffer(boundary_indices.ToArray());
+
+            // Update the boundary vertex buffer
+            _boundaryVBO.ClearVertexBuffer();
+            _boundaryVBO.AppendVertexBuffer(boundary_vertices.ToArray());
 
         }
 

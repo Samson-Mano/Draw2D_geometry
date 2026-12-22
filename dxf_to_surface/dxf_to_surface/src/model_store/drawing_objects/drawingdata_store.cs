@@ -20,10 +20,6 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
         public nodelist_store node_data; // { get; }
 
-        // public HashSet<int> selected_edge_ids { get; } = new HashSet<int>();
-
-        public HashSet<int> selected_surface_ids { get; } = new HashSet<int>();
-
         public planargraph_store planargraph;
 
 
@@ -52,6 +48,10 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             circle_data.paint_circles();
             ellipse_data.paint_ellipses();
             spline_data.paint_splines();
+
+            // Paint the region boundaries of the selected regions
+            planargraph.paint_selected_regions_boundary();
+
             node_data.paint_nodes();
 
         }
@@ -258,94 +258,18 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         }
 
 
-        public void select_surfaces(Vector2 corner_pt1, Vector2 corner_pt2, bool isRightButton, drawing_events graphic_events_control)
+
+        public void add_selected_surface(List<int> selected_surface_ids)
         {
-            // Select the surface for material properties update
-            List<int> selected_surface_ids = new List<int>();
-
-            // Pre-compute MVP matrix
-            Matrix4 mvp = graphic_events_control.projectionMatrix *
-                          graphic_events_control.viewMatrix *
-                          graphic_events_control.modelMatrix;
-
-
-            Matrix4 invMVP = Matrix4.Invert(mvp);
-
-            // Transform rectangle corners from screen space to model space
-            Vector2 modelCorner1 = TransformToModelSpace(corner_pt1, invMVP);
-            Vector2 modelCorner2 = TransformToModelSpace(corner_pt2, invMVP);
-
-
-            //// Select tri element for mesh
-            //foreach (elementtri_store tri in fe_tris.elementtriMap.Values)
-            //{
-            //    Vector2 node_pt1 = new Vector2((float)fe_nodes.nodeMap[tri.nodeid1].node_pt_x_coord,
-            //        (float)fe_nodes.nodeMap[tri.nodeid1].node_pt_y_coord);
-            //    Vector2 node_pt2 = new Vector2((float)fe_nodes.nodeMap[tri.nodeid2].node_pt_x_coord,
-            //        (float)fe_nodes.nodeMap[tri.nodeid2].node_pt_y_coord);
-            //    Vector2 node_pt3 = new Vector2((float)fe_nodes.nodeMap[tri.nodeid3].node_pt_x_coord,
-            //        (float)fe_nodes.nodeMap[tri.nodeid3].node_pt_y_coord);
-
-
-            //    if (gvariables_static.isEdgeSelected(modelCorner1, modelCorner2, node_pt1, node_pt2) == true ||
-            //        gvariables_static.isEdgeSelected(modelCorner1, modelCorner2, node_pt2, node_pt3) == true ||
-            //        gvariables_static.isEdgeSelected(modelCorner1, modelCorner2, node_pt3, node_pt1) == true)
-            //    {
-            //        selected_tri_ids.Add(tri.tri_id);
-            //    }
-
-            //}
-
-
-
-            if (selected_surface_ids.Count > 0)
+           foreach (earcutregion_store surface in planargraph.EarcutRegions)
             {
-                add_selected_surface(selected_surface_ids, isRightButton);
+
+                surface.IsSelected = false;
+                if (selected_surface_ids.Contains(surface.regionId))
+                {
+                    surface.IsSelected = true;
+                }
             }
-
-        }
-
-
-        private void add_selected_surface(List<int> selected_surface_ids, bool IsRemove)
-        {
-            bool is_selection_changed = false;
-
-            if (IsRemove == false)
-            {
-                // Add to the selected tri or selected quad list
-                // Add all tri and all quad at once
-                int initialCount = this.selected_surface_ids.Count;
-                this.selected_surface_ids.UnionWith(selected_surface_ids);
-
-                is_selection_changed = this.selected_surface_ids.Count != initialCount;
-
-            }
-            else
-            {
-                // Remove from the selected node list
-                // Remove all tri and all quad at once
-                int initialCount = this.selected_surface_ids.Count;
-                this.selected_surface_ids.ExceptWith(selected_surface_ids);
-
-                is_selection_changed = this.selected_surface_ids.Count != initialCount;
-
-            }
-
-
-            if (is_selection_changed == true)
-            {
-                // // Add the selected surfaces
-                // meshdrawingdata.add_selected_surface(this.selected_surface_ids.ToList());
-            }
-            //
-        }
-
-
-        public void clear_selected_surfaces()
-        {
-            this.selected_surface_ids.Clear();
-
-            // meshdrawingdata.clear_selected_surfaces();
 
         }
 

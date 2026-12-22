@@ -695,9 +695,20 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                 r.InnerRings = new List<List<halfedge_store>>();
             }
 
+
+
             foreach (var r in Regions)
             {
-                if (Depth(r) % 2 == 1 && r.Parent != null)
+                //if (r.RegionId == 3)
+                //{
+                //    int stop1 = 10;
+                //    int Depth1 = Depth(r);
+                //}
+
+
+                // if (Depth(r) % 2 == 1 && r.Parent != null)
+
+                if (r.Parent != null)
                 {
                     // r is a "hole" face — its twin boundary belongs to r.Parent's InnerRings.
                     var cwHole = r.OuterRing
@@ -723,7 +734,6 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
             double t = 0.0;
 
-            int regionId = 0;
 
             foreach (region_store r in Regions)
             {
@@ -784,9 +794,8 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                     innerRings.Add(innerRingPoints);
                 }
 
-
-                earcutregion_store er = new earcutregion_store();
-                er.add_region(regionId++, outerRing, innerRings);
+                        earcutregion_store er = new earcutregion_store();
+                er.add_region(r.RegionId, outerRing, innerRings);
 
 
                 EarcutRegions.Add(er);
@@ -807,6 +816,17 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             }
         }
 
+        public void paint_selected_regions_boundary()
+        {
+            if (IsEarcutRegionsSet == false)
+            {
+                return;
+            }
+            foreach (earcutregion_store er in EarcutRegions)
+            {
+                er.paint_selected_region_boundary();
+            }
+        }
 
         public void update_openTK_uniforms(drawing_events graphic_events_control)
         {

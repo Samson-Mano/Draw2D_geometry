@@ -26,6 +26,9 @@ namespace dxf_to_surface.other_windows
 
 
             dataGridView_surfacedata.Columns[2].DefaultCellStyle.WrapMode = DataGridViewTriState.True;
+            dataGridView_surfacedata.Columns[3].DefaultCellStyle.WrapMode = DataGridViewTriState.True;
+            dataGridView_surfacedata.Columns[4].DefaultCellStyle.WrapMode = DataGridViewTriState.True;
+            dataGridView_surfacedata.Columns[5].DefaultCellStyle.WrapMode = DataGridViewTriState.True;
             dataGridView_surfacedata.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCells;
 
         }
@@ -71,6 +74,21 @@ namespace dxf_to_surface.other_windows
                     halfEdgeIds.Add(halfEdge.HalfEdgeId);
                 }
 
+                string nodePtIdsStr = string.Join(", ", nodePtIds);
+
+                if(nodePtIds.Count == 1 & nodePtIds[0] == -1)
+                {
+                    if (surface.OuterRing[0].Kind == PrimitiveKind.Circle)
+                    {
+                        nodePtIdsStr = "Circle";
+                    }
+                    else if (surface.OuterRing[0].Kind == PrimitiveKind.Ellipse)
+                    {
+                        nodePtIdsStr = "Ellipse";
+                    }
+                }
+
+
                 // Get the Nested Surface IDs and Nested Half edge IDs
                 List<int> nestedSurfaceIds = new List<int>();
                 List<List<int>> nestedHalfEdgeIds = new List<List<int>>();
@@ -90,7 +108,7 @@ namespace dxf_to_surface.other_windows
 
                 // Write the data to the DataGridView
                 dataGridView_surfacedata.Rows.Add(surfaceId,
-                            string.Join(", ", nodePtIds),
+                            nodePtIdsStr,
                             string.Join(", ", halfEdgeIds),
                             string.Join(", ", nestedSurfaceIds),
                             string.Join(", ", nestedHalfEdgeIds.Select(ids => $"[{string.Join(", ", ids)}]")),
@@ -106,7 +124,31 @@ namespace dxf_to_surface.other_windows
         private void surfaceconstraint_frm_FormClosing(object sender, FormClosingEventArgs e)
         {
             model_data.isSurfaceConstraintUpdateInProgress = false;
-            model_data.drawing_data.clear_selected_surfaces();
+            model_data.drawing_data.add_selected_surface(new List<int>()); // Clear the selected surfaces
+
+            // Call the main form
+            if (this.Owner is main_frm mainForm)
+            {
+                mainForm.CallFrom_constraint_frms();
+            }
+
+        }
+
+        private void dataGridView_surfacedata_SelectionChanged(object sender, EventArgs e)
+        {
+            // Get the selected surface IDs from the DataGridView
+            List<int> selectedSurfaceIds = new List<int>();
+
+            foreach (DataGridViewRow row in dataGridView_surfacedata.SelectedRows)
+            {
+                if (row.Cells[0].Value != null && int.TryParse(row.Cells[0].Value.ToString(), out int surfaceId))
+                {
+                    selectedSurfaceIds.Add(surfaceId);
+                }
+            }
+
+            // Update the selected surfaces in the model data
+            model_data.drawing_data.add_selected_surface(selectedSurfaceIds);
 
             // Call the main form
             if (this.Owner is main_frm mainForm)

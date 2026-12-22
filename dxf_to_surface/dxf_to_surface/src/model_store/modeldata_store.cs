@@ -212,11 +212,11 @@ namespace dxf_to_surface.src.model_store
                 drawing_data.select_edges(o_pt, c_pt, isRightButton, graphic_events_control);
             }
 
-            if (isSurfaceConstraintUpdateInProgress == true)
-            {
-                // Select the surfaces for surface constraint update
-                drawing_data.select_surfaces(o_pt, c_pt, isRightButton, graphic_events_control);
-            }
+            //if (isSurfaceConstraintUpdateInProgress == true)
+            //{
+            //    // Select the surfaces for surface constraint update
+            //    drawing_data.select_surfaces(o_pt, c_pt, isRightButton, graphic_events_control);
+            //}
 
             if(isNodeConstraintUpdateInProgress == true)
             {

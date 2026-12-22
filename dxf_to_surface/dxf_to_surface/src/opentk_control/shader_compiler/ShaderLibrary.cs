@@ -198,7 +198,7 @@ namespace dxf_to_surface.src.opentk_control.shader_compiler
             // Pre-computed MVP matrix on CPU for better performance
             uniform mat4 uMVP;           // Model-View-Projection matrix
             uniform vec4 vertexColor;
-                    
+                                
             layout(location = 0) in vec2 aPosition;
                     
 
@@ -224,14 +224,24 @@ namespace dxf_to_surface.src.opentk_control.shader_compiler
             return @"
 
             #version 330 core
-
+            uniform float IsSelected = 0.0f; // 0.0 = False, 1.0 = True
             in vec4 vColor;
             out vec4 fColor;
     
             void main()
             {
-                // Simple color output without lighting
-                fColor = vColor;
+
+                vec3 col = vColor.rgb;
+                float a  = vColor.a;
+
+                if (IsSelected > 0.5)
+                {
+                    // Push toward white and make it more opaque
+                    col = mix(col, vec3(1.0), 0.35);
+                    a   = min(1.0, a * 2.0);
+                }
+
+                fColor = vec4(col, a);
             }
 
 

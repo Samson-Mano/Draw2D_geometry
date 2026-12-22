@@ -1,3 +1,9 @@
 <Solution>
-  <Project Path="dxf_to_surface/dxf_to_surface.csproj" Id="341bfd86-20a7-486b-bfd9-729f7fa7fe0e" />
+  <Configurations>
+    <Platform Name="Any CPU" />
+    <Platform Name="x64" />
+  </Configurations>
+  <Project Path="dxf_to_surface/dxf_to_surface.csproj" Id="341bfd86-20a7-486b-bfd9-729f7fa7fe0e">
+    <Platform Solution="*|x64" Project="x64" />
+  </Project>
 </Solution>

@@ -91,8 +91,10 @@
             this.dataGridView_surfacedata.ReadOnly = true;
             this.dataGridView_surfacedata.RowHeadersWidth = 51;
             this.dataGridView_surfacedata.RowTemplate.Height = 24;
+            this.dataGridView_surfacedata.SelectionMode = System.Windows.Forms.DataGridViewSelectionMode.FullRowSelect;
             this.dataGridView_surfacedata.Size = new System.Drawing.Size(838, 544);
             this.dataGridView_surfacedata.TabIndex = 8;
+            this.dataGridView_surfacedata.SelectionChanged += new System.EventHandler(this.dataGridView_surfacedata_SelectionChanged);
             // 
             // Column_surfaceids
             // 
