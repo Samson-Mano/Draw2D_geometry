@@ -123,7 +123,7 @@ namespace dxf_to_surface.other_windows
 
         private void surfaceconstraint_frm_FormClosing(object sender, FormClosingEventArgs e)
         {
-            model_data.isSurfaceConstraintUpdateInProgress = false;
+            // model_data.isSurfaceConstraintUpdateInProgress = false;
             model_data.drawing_data.add_selected_surface(new List<int>()); // Clear the selected surfaces
 
             // Call the main form

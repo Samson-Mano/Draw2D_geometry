@@ -627,7 +627,7 @@ namespace dxf_to_surface.src.events_handler
 
 
 
-        public static void export_FDM_surface(string filePath)
+        public static void export_FDM_surface(string filePath, planargraph_store planargraph)
         {
 
 

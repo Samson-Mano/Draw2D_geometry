@@ -482,7 +482,7 @@ namespace dxf_to_surface
             }
 
             // Turn on Flag Surface Constraint update form is open
-            modeldata.isSurfaceConstraintUpdateInProgress = true;
+            // modeldata.isSurfaceConstraintUpdateInProgress = true;
             modeldata.drawing_data.add_selected_surface(new List<int>()); // Clear the selected surfaces
 
             // Show the form

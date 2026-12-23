@@ -112,6 +112,7 @@
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="src\events_handler\drawing_events.cs" />
     <Compile Include="src\events_handler\file_events.cs" />
+    <Compile Include="src\events_handler\planargraph_serializer.cs" />
     <Compile Include="src\global_variables\gvariables_static.cs" />
     <Compile Include="src\model_store\drawing_objects\circlelist_store.cs" />
     <Compile Include="src\model_store\drawing_objects\drawingdata_store.cs" />

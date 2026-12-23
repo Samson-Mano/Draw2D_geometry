@@ -33,8 +33,8 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         public region_store Parent;                // null for top-level regions
         public List<region_store> Children;        // regions directly contained inside this one
 
-        // Solver-facing properties
-        public Dictionary<string, object> Properties; // material, BC, etc.
+        //// Solver-facing properties
+        // public Dictionary<string, object> Properties; // material, BC, etc.
 
 
         public region_store()
@@ -44,7 +44,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             OuterRingVertices = new List<Vector2>();
             InnerRings = new List<List<halfedge_store>>();
             Children = new List<region_store>();
-            Properties = new Dictionary<string, object>();
+            // Properties = new Dictionary<string, object>();
             // Parent stays null until nesting is resolved.
         }
 

@@ -20,15 +20,6 @@ namespace dxf_to_surface.src.model_store
 
         // Main Drawing data store
         public drawingdata_store drawing_data;
-        //public fedata_store fe_data;
-
-        //// Result data store
-        //public rsltdata_store rslt_data;
-
-
-        //// Contour bar data for results visualization
-        //private contourlevelbar_store contour_bar_data;
-
 
         // Drawing bound data
         public Vector2 min_bounds = new Vector2(-1);
@@ -45,17 +36,9 @@ namespace dxf_to_surface.src.model_store
         // Update of drawing properties
         public bool isNodeConstraintUpdateInProgress = false;
         public bool isEdgeConstraintUpdateInProgress = false;
-        public bool isSurfaceConstraintUpdateInProgress = false;
+        // public bool isSurfaceConstraintUpdateInProgress = false;
         
-        //public bool isMaterialUpdateInProgress = false;
-        //public bool isAnnotateResultInProgress = false;
-
         public bool IsModelSet = false;
-
-
-        //// Animation control data
-        //public System.Diagnostics.Stopwatch stopwatch = new System.Diagnostics.Stopwatch();
-
 
 
 
@@ -82,9 +65,6 @@ namespace dxf_to_surface.src.model_store
             selection_circle = new selectcircle_store();
 
             drawing_data = new drawingdata_store();
-            //fe_data = new fedata_store();
-            //rslt_data = new rsltdata_store();
-
 
         }
 
@@ -101,20 +81,6 @@ namespace dxf_to_surface.src.model_store
 
             // Import type is DXF file DXF 2007
             file_events.import_DXF_file(filePath, ref drawing_data, ref nodePtsList, ref IsModelSet);
-
-
-
-            //if (type == 0)
-            //{
-            //    // Import type is TXT file
-            //    string fileContent = System.IO.File.ReadAllText(filePath);
-            //    file_events.import_txt_mesh(fileContent, ref fe_data, ref nodePtsList, ref IsModelSet);
-            //}
-            //else if (type == 1)
-            //{
-            //    // Import type is BIN file
-            //    file_events.import_binary_mesh(filePath, ref fe_data, ref nodePtsList, ref IsModelSet);
-            //}
 
 
             if (IsModelSet == false)
@@ -135,12 +101,6 @@ namespace dxf_to_surface.src.model_store
             gvariables_static.geom_size = this.geom_bounds.Length;
 
             drawing_data.create_regions();
-
-
-            //fe_data.set_meshdrawing_data();
-
-            //// Initialize contour bar data
-            //contour_bar_data.InitializeContourLevelBarData(graphic_events_control.window_width, graphic_events_control.window_height);
 
             update_openTK_uniforms();
 
@@ -167,8 +127,7 @@ namespace dxf_to_surface.src.model_store
 
             drawing_data.paint_drawing_data();
 
-            if (isEdgeConstraintUpdateInProgress == true || isSurfaceConstraintUpdateInProgress == true 
-                || isNodeConstraintUpdateInProgress == true)
+            if (isEdgeConstraintUpdateInProgress == true || isNodeConstraintUpdateInProgress == true)
             {
                 if (gvariables_static.is_RectangleSelection == true)
                 {
@@ -223,34 +182,6 @@ namespace dxf_to_surface.src.model_store
                 // Select the nodes for node constraint update
                 drawing_data.select_nodes(o_pt, c_pt, isRightButton, graphic_events_control);
             }
-
-
-
-            //if (isMaterialUpdateInProgress == true)
-            //{
-            //    fe_data.select_mesh(o_pt, c_pt, isRightButton, graphic_events_control);
-
-            //}
-
-            //if (isLoadUpdateInProgress == true)
-            //{
-            //    // Select the points for load update
-            //    fe_data.select_nodes(o_pt, c_pt, isRightButton, graphic_events_control);
-
-            //}
-
-            //if (isConstraintUpdateInProgress == true)
-            //{
-            //    // Select the points for constraint update
-            //    fe_data.select_nodes(o_pt, c_pt, isRightButton, graphic_events_control);
-
-            //}
-
-            //if(isAnnotateResultInProgress == true)
-            //{
-            //    // Select the points for result annotation
-            //    rslt_data.select_result_nodes(o_pt, c_pt, isRightButton, graphic_events_control);
-            //}
 
         }
 
