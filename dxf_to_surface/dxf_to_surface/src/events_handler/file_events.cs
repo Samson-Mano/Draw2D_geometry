@@ -629,12 +629,18 @@ namespace dxf_to_surface.src.events_handler
 
         public static void export_FDM_surface(string filePath, planargraph_store planargraph)
         {
-
+            // Write the planargraph to a binary file using the serializer
+            planargraph_serializer.export_FDM_surface(filePath, planargraph);
 
         }
 
 
+        public static void import_FDM_surface(string filePath, ref planargraph_store planargraph)
+        {
+            // Read the planargraph from a binary file using the serializer
+            planargraph = planargraph_serializer.import_FDM_surface(filePath);
 
+        }
 
         //_____
 

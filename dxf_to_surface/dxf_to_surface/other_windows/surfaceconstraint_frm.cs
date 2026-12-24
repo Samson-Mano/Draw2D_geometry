@@ -60,16 +60,19 @@ namespace dxf_to_surface.other_windows
             // Surface ID, Node Pt IDs, Outer Half edge IDs, Nested Surface IDs, Nested Half edge IDs, Surface Area
             dataGridView_surfacedata.Rows.Clear();
 
+            Dictionary<int, region_store> regionDict = model_data.drawing_data.planargraph.Regions;
+            Dictionary<int, halfedge_store> halfEdgeDict = model_data.drawing_data.planargraph.HalfEdges;
 
-            foreach (region_store surface in model_data.drawing_data.planargraph.Regions)
+            foreach (region_store surface in regionDict.Values)
             {
                 int surfaceId = surface.RegionId;
 
                 // Get the Node Pt IDs for the surface
                 List<int> nodePtIds = new List<int>();
                 List<int> halfEdgeIds = new List<int>();
-                foreach (halfedge_store halfEdge in surface.OuterRing)
+                foreach (int halfEdgeId in surface.OuterRingIds)
                 {
+                    halfedge_store halfEdge = halfEdgeDict[halfEdgeId];
                     nodePtIds.Add(halfEdge.startPtId);
                     halfEdgeIds.Add(halfEdge.HalfEdgeId);
                 }
@@ -78,11 +81,13 @@ namespace dxf_to_surface.other_windows
 
                 if(nodePtIds.Count == 1 & nodePtIds[0] == -1)
                 {
-                    if (surface.OuterRing[0].Kind == PrimitiveKind.Circle)
+                    halfedge_store he = halfEdgeDict[surface.OuterRingIds[0]];
+
+                    if (he.Kind == PrimitiveKind.Circle)
                     {
                         nodePtIdsStr = "Circle";
                     }
-                    else if (surface.OuterRing[0].Kind == PrimitiveKind.Ellipse)
+                    else if (he.Kind == PrimitiveKind.Ellipse)
                     {
                         nodePtIdsStr = "Ellipse";
                     }
@@ -93,18 +98,35 @@ namespace dxf_to_surface.other_windows
                 List<int> nestedSurfaceIds = new List<int>();
                 List<List<int>> nestedHalfEdgeIds = new List<List<int>>();
 
-                foreach (region_store childSurface in surface.Children)
+
+                foreach (int childId in surface.ChildrenRegionIds)
                 {
-                    nestedSurfaceIds.Add(childSurface.RegionId);
-                    List<int> childHalfEdgeIds = new List<int>();
-                    foreach (halfedge_store childHalfEdge in childSurface.OuterRing)
+                    if (regionDict.TryGetValue(childId, out region_store childSurface))
                     {
-                        childHalfEdgeIds.Add(childHalfEdge.HalfEdgeId);
+                        nestedSurfaceIds.Add(childSurface.RegionId);
+                        List<int> childHalfEdgeIds = new List<int>();
+                        foreach (int childHalfEdgeId in childSurface.OuterRingIds)
+                        {
+                            childHalfEdgeIds.Add(childHalfEdgeId);
+                        }
+                        nestedHalfEdgeIds.Add(childHalfEdgeIds);
                     }
-                    nestedHalfEdgeIds.Add(childHalfEdgeIds);
                 }
 
-                double surfaceArea = surface.SignedAreaOfRegion();
+
+
+                //foreach (region_store childSurface in surface.Children)
+                //{
+                //    nestedSurfaceIds.Add(childSurface.RegionId);
+                //    List<int> childHalfEdgeIds = new List<int>();
+                //    foreach (halfedge_store childHalfEdge in childSurface.OuterRing)
+                //    {
+                //        childHalfEdgeIds.Add(childHalfEdge.HalfEdgeId);
+                //    }
+                //    nestedHalfEdgeIds.Add(childHalfEdgeIds);
+                //}
+
+                double surfaceArea = surface.SignedAreaOfRegion(regionDict, halfEdgeDict);
 
                 // Write the data to the DataGridView
                 dataGridView_surfacedata.Rows.Add(surfaceId,

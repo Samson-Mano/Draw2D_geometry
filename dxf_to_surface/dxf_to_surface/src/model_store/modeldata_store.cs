@@ -112,9 +112,98 @@ namespace dxf_to_surface.src.model_store
             if (!IsModelSet)
                 return;
 
-            // // Export the bindary mesh
-            // file_events.export_binary_mesh(filePath, fe_data);
+            // Export the bindary mesh
+            file_events.export_FDM_surface(filePath, drawing_data.planargraph);
 
+        }
+
+
+        public void importBINFile(string filePath)
+        {
+            IsModelSet = false;
+            drawing_data = new drawingdata_store();
+
+            // Import the bindary mesh
+            planargraph_store pg = null;
+            file_events.import_FDM_surface(filePath, ref pg);
+
+            if (pg == null)
+            {
+                return;
+            }
+               
+            drawing_data.planargraph = pg;
+
+            // Create the Primitives from the imported planargraph
+            Dictionary<int, halfedge_store> halfEdgesDict = drawing_data.planargraph.HalfEdges;
+
+            int primitiveIdCounter = 0; // Start primitive IDs from 1
+            for (int i = 0; i < halfEdgesDict.Count; i+=2)
+            {
+                // Only process one half-edge from each pair of half-edges
+                halfedge_store he = halfEdgesDict.Values.ElementAt(i);
+                
+                if (he.Kind == PrimitiveKind.Line)
+                {
+                    drawing_data.line_data.add_line(primitiveIdCounter, he.Line.lineStartPt, he.Line.lineEndPt);
+                    primitiveIdCounter++;
+                }
+                else if (he.Kind == PrimitiveKind.Circle)
+                {
+                    drawing_data.circle_data.add_circle(primitiveIdCounter, he.Circle.circleCenterPt, he.Circle.circleRadius,
+                        he.Circle.startAngle, he.Circle.endAngle, he.Circle.type);
+                    primitiveIdCounter++;
+                }
+                else if (he.Kind == PrimitiveKind.Ellipse)
+                {
+                    drawing_data.ellipse_data.add_ellipse(primitiveIdCounter, he.Ellipse.ellipseCenterPt,
+                        he.Ellipse.ellipseMajorAxis, he.Ellipse.ellipseMinorAxis, he.Ellipse.ellipseRotationAngle, he.Ellipse.type,
+                        he.Ellipse.startParameter, he.Ellipse.endParameter);
+                    primitiveIdCounter++;
+                }
+                else if (he.Kind == PrimitiveKind.Spline)
+                {
+                    drawing_data.spline_data.add_spline(primitiveIdCounter, he.Spline.degree, he.Spline.controlPoints, 
+                        he.Spline.weights, he.Spline.knots, he.Spline.isClosed,
+                        he.Spline.isPeriodic, he.Spline.isRational, he.Spline.fitPoints);
+                    primitiveIdCounter++;
+                }
+            }
+
+            List<Vector2> nodePtsList = new List<Vector2>();
+
+            drawing_data.line_data.getModelScalingPoints(ref nodePtsList);
+            drawing_data.circle_data.getModelScalingPoints(ref nodePtsList);
+            drawing_data.ellipse_data.getModelScalingPoints(ref nodePtsList);
+            drawing_data.spline_data.getModelScalingPoints(ref nodePtsList);
+
+
+            // Set the mesh boundaries
+            Vector2 geometry_center = gvariables_static.FindGeometricCenter(nodePtsList);
+            Tuple<Vector2, Vector2> geom_extremes = gvariables_static.FindMinMaxXY(nodePtsList);
+
+
+            // Set the geometry bounds
+            this.min_bounds = geom_extremes.Item1; // Minimum bound
+            this.max_bounds = geom_extremes.Item2; // Maximum bound
+
+            this.geom_bounds = max_bounds - min_bounds;
+
+            // update the global static value
+            gvariables_static.geom_size = this.geom_bounds.Length;
+
+            IsModelSet = true;
+
+            drawing_data.create_node_data();
+           
+            drawing_data.line_data.UpdateBuffers();
+            drawing_data.circle_data.UpdateBuffers();
+            drawing_data.ellipse_data.UpdateBuffers();
+            drawing_data.spline_data.UpdateBuffers();
+
+           
+
+            update_openTK_uniforms();
         }
 
 

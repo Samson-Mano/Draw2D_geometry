@@ -7,6 +7,7 @@ using System.Linq;
 using System.Numerics;
 using System.Text;
 using System.Threading.Tasks;
+using System.Windows.Forms;
 
 
 namespace dxf_to_surface.src.events_handler
@@ -85,57 +86,76 @@ namespace dxf_to_surface.src.events_handler
 
         public static void export_FDM_surface(string filePath, planargraph_store planargraph)
         {
-            if (planargraph == null) throw new ArgumentNullException(nameof(planargraph));
-            if (string.IsNullOrEmpty(filePath)) throw new ArgumentException("filePath is empty", nameof(filePath));
+            if (planargraph == null)
+            {
+                MessageBox.Show("Planargraph is null", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
+
+            if (string.IsNullOrEmpty(filePath))
+            {
+                MessageBox.Show("FilePath is empty", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
 
             // Write to a temp file first, then move — avoids a corrupt file if
             // the process crashes mid-write.
             string tmpPath = filePath + ".tmp";
 
             using (var fs = new FileStream(tmpPath, FileMode.Create, FileAccess.Write, FileShare.None))
-            using (var bw = new BinaryWriter(fs))
             {
-                // ---- Header ----
-                bw.Write(MAGIC);
-                bw.Write(FORMAT_VERSION);
-
-                // ---- NodePoints ----
-                // Dictionary<int, node_point_store>
-                bw.Write(planargraph.NodePoints.Count);
-                foreach (var kvp in planargraph.NodePoints)
+                using (var bw = new BinaryWriter(fs))
                 {
-                    var np = kvp.Value;
-                    bw.Write(kvp.Key);          // dictionary key
-                    bw.Write(np.pointId);
-                    bw.WriteVector2(np.Point);         // Vector2 -> 2 floats
-                    bw.WriteIntList(np.OutgoingHalfEdgesId);
+                    // ---- Header ----
+                    bw.Write(MAGIC);
+                    bw.Write(FORMAT_VERSION);
+
+                    // ---- NodePoints ----
+                    // Dictionary<int, node_point_store>
+                    bw.Write(planargraph.NodePoints.Count);
+                    foreach (KeyValuePair<int, planargraph_store.node_point_store> kvp in planargraph.NodePoints)
+                    {
+                        planargraph_store.node_point_store np = kvp.Value;
+                        bw.Write(kvp.Key);          // dictionary key
+                        bw.Write(np.pointId);
+                        bw.WriteVector2(np.Point);         // Vector2 -> 2 floats
+                        bw.WriteIntList(np.OutgoingHalfEdgesId);
+                    }
+
+                    // ---- HalfEdges ----
+                    bw.Write(planargraph.HalfEdges.Count);
+                    foreach (KeyValuePair<int, halfedge_store> kvp in planargraph.HalfEdges)
+                    {
+                        bw.Write(kvp.Key);
+                        WriteHalfEdge(bw, kvp.Value);
+                    }
+
+                    // ---- Regions ----
+                    bw.Write(planargraph.Regions.Count);
+                    foreach (KeyValuePair<int, region_store> kvp in planargraph.Regions)
+                    {
+                        bw.Write(kvp.Key);
+                        WriteRegion(bw, kvp.Value);
+                    }
+
+
+                    // ---- EarcutRegions ----
+                    bw.Write(planargraph.EarcutRegions.Count);
+                    foreach (var er in planargraph.EarcutRegions)
+                    {
+                        WriteEarcutRegion(bw, er);
+                    }
+
+
+                    // ---- Trailing marker (sanity check on read) ----
+                    bw.Write(MAGIC);
                 }
 
-                // ---- HalfEdges ----
-                bw.Write(planargraph.HalfEdges.Count);
-                foreach (var kvp in planargraph.HalfEdges)
-                {
-                    bw.Write(kvp.Key);
-                    WriteHalfEdge(bw, kvp.Value);
-                }
-
-                // ---- Regions ----
-                bw.Write(planargraph.Regions.Count);
-                foreach (var region in planargraph.Regions)
-                    WriteRegion(bw, region);
-
-                // ---- EarcutRegions ----
-                bw.Write(planargraph.EarcutRegions.Count);
-                foreach (var er in planargraph.EarcutRegions)
-                    WriteEarcutRegion(bw, er);
-
-                // ---- Trailing marker (sanity check on read) ----
-                bw.Write(MAGIC);
+                // Atomic-ish replace
+                if (File.Exists(filePath)) File.Delete(filePath);
+                File.Move(tmpPath, filePath);
             }
-
-            // Atomic-ish replace
-            if (File.Exists(filePath)) File.Delete(filePath);
-            File.Move(tmpPath, filePath);
         }
 
         // ---- Per-type writers for the Primitives ----
@@ -149,8 +169,6 @@ namespace dxf_to_surface.src.events_handler
                 case PrimitiveKind.Circle: WriteCircle(bw, he); break;
                 case PrimitiveKind.Ellipse: WriteEllipse(bw, he); break;
                 case PrimitiveKind.Spline: WriteSpline(bw, he); break;
-                // default:
-                //    throw new InvalidOperationException($"Unknown PrimitiveKind: {he.Kind}");
             }
 
         }
@@ -185,6 +203,7 @@ namespace dxf_to_surface.src.events_handler
             bw.WriteVector2(he.Ellipse.ellipseCenterPt);
             bw.Write(he.Ellipse.ellipseMajorAxis); // double
             bw.Write(he.Ellipse.ellipseMinorAxis); // double
+            bw.Write(he.Ellipse.ellipseRotationAngle); // double
             bw.Write(he.Ellipse.type);
             bw.Write(he.Ellipse.startParameter); // double
             bw.Write(he.Ellipse.endParameter); // double
@@ -214,7 +233,7 @@ namespace dxf_to_surface.src.events_handler
         {
             bw.Write(he.HalfEdgeId);
 
-           WritePrimitives(bw, he);
+            WritePrimitives(bw, he);
 
             bw.Write(he.startPtId);
             bw.Write(he.endPtId);
@@ -233,17 +252,7 @@ namespace dxf_to_surface.src.events_handler
             bw.Write(he.PrevHalfEdgeId);
             bw.Write(he.TwinHalfEdgeId);
 
-            if(he.LeftRegion != null)
-            {
-                bw.Write(true);
-                bw.Write(he.LeftRegion.RegionId);
-            }
-            else
-            {
-                bw.Write(false);
-            }
-
-            // WriteRegion(bw, he.LeftRegion);
+            bw.Write(he.LeftRegionId);
 
         }
 
@@ -252,54 +261,42 @@ namespace dxf_to_surface.src.events_handler
 
             bw.Write(rg.RegionId);
 
-            // OuterRing is a list of halfedges, but we only write their IDs to avoid duplication.
-            bw.Write(rg.OuterRing.Count);
-            foreach (var he in rg.OuterRing)
-            {
-                bw.Write(he.HalfEdgeId);
-            }
-
             bw.WriteIntList(rg.OuterRingIds);
             bw.WriteVector2List(rg.OuterRingVertices);
 
-            foreach(var innerRing in rg.InnerRings)
-            {
-                bw.Write(innerRing.Count);
-                foreach (var he in innerRing)
-                {
-                    bw.Write(he.HalfEdgeId);
-                }
-            }
 
+            // Write the inner ring count
+            bw.Write(rg.InnerRingIds.Count);
+
+            foreach (List<int> innerRing in rg.InnerRingIds)
+            {
+                bw.WriteIntList(innerRing);
+            }
 
             // Write the parent region ID if it exists, otherwise write -1
-            if (rg.Parent != null)
-            {
-                bw.Write(rg.Parent.RegionId);
-            }
-            else
-            {
-                bw.Write(-1); // Indicates no parent
-            }
-
+            bw.Write(rg.ParentRegionId);
 
             // Write the children region IDs
-            bw.Write(rg.Children.Count);
-            if (rg.Children.Count   != 0)
-            {
-                foreach (var child in rg.Children)
-                {
-                    bw.Write(child.RegionId);
-                }
-            }
-
+            bw.WriteIntList(rg.ChildrenRegionIds);
+            
         }
+
 
 
         private static void WriteEarcutRegion(BinaryWriter bw, earcutregion_store er)
         {
-            // TODO: replace with the real fields of earcutregion_store.
-            throw new NotImplementedException("Fill in earcutregion_store serialization.");
+            bw.Write(er.regionId);
+
+            bw.WriteVector2List(er.outerVertices);
+
+            // Write the inner rings
+            bw.Write(er.innerVertices.Count);
+
+            foreach (List<Vector2> innerRing in er.innerVertices)
+            {
+                bw.WriteVector2List(innerRing);
+            }
+
         }
 
 
@@ -309,65 +306,95 @@ namespace dxf_to_surface.src.events_handler
         public static planargraph_store import_FDM_surface(string filePath)
         {
             if (!File.Exists(filePath))
-                throw new FileNotFoundException("File not found", filePath);
+            {
+                MessageBox.Show($"File not found: {filePath}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return null;
+            }
 
             using (var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read))
-            using (var br = new BinaryReader(fs))
             {
-                // ---- Header ----
-                uint magic = br.ReadUInt32();
-                if (magic != 0x504C4E52) // "PLNR"
-                    throw new InvalidDataException("Not a planargraph file (bad magic).");
-
-                int version = br.ReadInt32();
-                if (version != 1)
-                    throw new InvalidDataException($"Unsupported format version: {version}");
-
-                var pg = new planargraph_store();
-
-                // ---- NodePoints ----
-                int nodeCount = br.ReadInt32();
-                for (int i = 0; i < nodeCount; i++)
+                using (var br = new BinaryReader(fs))
                 {
-                    int key = br.ReadInt32();
-                    int pointId = br.ReadInt32();
-                    Vector2 pt = br.ReadVector2();
-                    var outgoing = br.ReadIntList();
+                    // ---- Header ----
+                    uint magic = br.ReadUInt32();
+                    if (magic != 0x504C4E52) // "PLNR"
+                    {
+                        MessageBox.Show($"Not a planargraph file (bad magic): {magic:X8}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        return null;
+                    }
 
-                    var np = new planargraph_store.node_point_store(pointId, pt);
-                    np.OutgoingHalfEdgesId = outgoing;
-                    pg.NodePoints[key] = np;
+                    int version = br.ReadInt32();
+                    if (version != 1)
+                    {
+                        MessageBox.Show($"Unsupported format version: {version}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        return null;
+                    }
+
+                    var pg = new planargraph_store();
+
+                    // ---- NodePoints ----
+                    int nodeCount = br.ReadInt32();
+                    for (int i = 0; i < nodeCount; i++)
+                    {
+                        int key = br.ReadInt32();
+                        int pointId = br.ReadInt32();
+                        Vector2 pt = br.ReadVector2();
+                        List<int> outgoingIds = br.ReadIntList();
+
+                        planargraph_store.node_point_store np = new planargraph_store.node_point_store(pointId, pt);
+                        np.OutgoingHalfEdgesId = outgoingIds;
+                        pg.NodePoints[key] = np;
+                    }
+
+                    // ---- HalfEdges ----
+                    int heCount = br.ReadInt32();
+                    pg.HalfEdges = new Dictionary<int, halfedge_store>(heCount);
+
+                    for (int i = 0; i < heCount; i++)
+                    {
+                        int key = br.ReadInt32();
+                        pg.HalfEdges[key] = ReadHalfEdge(br);
+                    }
+
+
+                    // ---- Regions ----
+                    int regionCount = br.ReadInt32();
+                    pg.Regions = new Dictionary<int, region_store>(regionCount);
+
+                    for (int i = 0; i < regionCount; i++)
+                    {
+                        int key = br.ReadInt32();
+                        pg.Regions[key] = ReadRegion(br);
+
+                    }
+
+
+                    // ---- EarcutRegions ----
+                    int earcutCount = br.ReadInt32();
+                    pg.EarcutRegions = new List<earcutregion_store>(earcutCount);
+                    for (int i = 0; i < earcutCount; i++)
+                    {
+                        earcutregion_store er = ReadEarcutRegion(br);
+                        er.add_region(er.regionId, er.outerVertices, er.innerVertices);
+                        
+                        pg.EarcutRegions.Add(er);
+                    }
+
+                    pg.IsEarcutRegionsSet = true; // Mark that EarcutRegions have been set
+
+
+                    // ---- Trailing marker ----
+                    uint endMagic = br.ReadUInt32();
+                    if (endMagic != 0x504C4E52)
+                    {
+                        MessageBox.Show($"File truncated or corrupted (bad end marker): {endMagic:X8}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        return null;
+                    }
+                    
+                    return pg;
                 }
-
-                // ---- HalfEdges ----
-                int heCount = br.ReadInt32();
-                for (int i = 0; i < heCount; i++)
-                {
-                    int key = br.ReadInt32();
-                    pg.HalfEdges[key] = ReadHalfEdge(br);
-                }
-
-                // ---- Regions ----
-                int regionCount = br.ReadInt32();
-                pg.Regions = new List<region_store>(regionCount);
-                for (int i = 0; i < regionCount; i++)
-                    pg.Regions.Add(ReadRegion(br));
-
-                // ---- EarcutRegions ----
-                int earcutCount = br.ReadInt32();
-                pg.EarcutRegions = new List<earcutregion_store>(earcutCount);
-                for (int i = 0; i < earcutCount; i++)
-                    pg.EarcutRegions.Add(ReadEarcutRegion(br));
-
-                // ---- Trailing marker ----
-                uint endMagic = br.ReadUInt32();
-                if (endMagic != 0x504C4E52)
-                    throw new InvalidDataException("File truncated or corrupted (bad end marker).");
-
-                return pg;
             }
         }
-
 
         // ---- Per-type readers for the Primitives ----
 
@@ -382,13 +409,16 @@ namespace dxf_to_surface.src.events_handler
                 case PrimitiveKind.Ellipse: ReadEllipse(br, he); break;
                 case PrimitiveKind.Spline: ReadSpline(br, he); break;
                 default:
-                    throw new InvalidDataException($"Unknown PrimitiveKind in file.");
+                    {
+                        MessageBox.Show($"Unknown PrimitiveKind in file: {he.Kind}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        break;
+                    }
             }
         }
 
         private static void ReadLine(BinaryReader br, halfedge_store he)
         {
-            var line = new line_store();            // adjust type name
+            line_store line = new line_store();           
             line.line_id = br.ReadInt32();
             line.lineStartPt = br.ReadVector2();
             line.lineEndPt = br.ReadVector2();
@@ -397,7 +427,7 @@ namespace dxf_to_surface.src.events_handler
 
         private static void ReadCircle(BinaryReader br, halfedge_store he)
         {
-            var c = new circle_store();             // adjust type name
+            circle_store c = new circle_store();             
             c.circle_id = br.ReadInt32();
             c.circleCenterPt = br.ReadVector2();
             c.circleRadius = br.ReadDouble();
@@ -411,22 +441,25 @@ namespace dxf_to_surface.src.events_handler
 
         private static void ReadEllipse(BinaryReader br, halfedge_store he)
         {
-            var e = new ellipse_store();            // adjust type name
+            ellipse_store e = new ellipse_store();           
             e.ellipse_id = br.ReadInt32();
             e.ellipseCenterPt = br.ReadVector2();
             e.ellipseMajorAxis = br.ReadDouble();
             e.ellipseMinorAxis = br.ReadDouble();
+            e.ellipseRotationAngle = br.ReadDouble();
             e.type = br.ReadInt32();
             e.startParameter = br.ReadDouble();
             e.endParameter = br.ReadDouble();
             e.arcStartPt = br.ReadVector2();
             e.arcEndPt = br.ReadVector2();
+
+            e.BuildArcLengthTable(); // Rebuild the arc length table after reading the ellipse data
             he.Ellipse = e;
         }
 
         private static void ReadSpline(BinaryReader br, halfedge_store he)
         {
-            var s = new spline_store();             // adjust type name
+            spline_store s = new spline_store();            
             s.spline_id = br.ReadInt32();
             s.degree = br.ReadInt32();
             s.controlPoints = br.ReadVector2List();
@@ -438,6 +471,8 @@ namespace dxf_to_surface.src.events_handler
             s.splinestartPt = br.ReadVector2();
             s.splineendPt = br.ReadVector2();
             s.fitPoints = br.ReadVector2List();
+
+            s.BuildArcLengthTable(); // Rebuild the arc length table after reading the spline data
             he.Spline = s;
         }
 
@@ -454,12 +489,12 @@ namespace dxf_to_surface.src.events_handler
             he.startPtId = br.ReadInt32();
             he.endPtId = br.ReadInt32();
 
-            he.StartParam = br.ReadSingle();   // <-- confirm float vs double
-            he.EndParam = br.ReadSingle();   // <-- confirm float vs double
+            he.StartParam = br.ReadDouble();   // Double
+            he.EndParam = br.ReadDouble();   // Double
 
             he.Reversed = br.ReadBoolean();
 
-            he.Length = br.ReadSingle();       // <-- confirm float vs double
+            he.Length = br.ReadDouble();       // Double
 
             he.StartPoint = br.ReadVector2();
             he.EndPoint = br.ReadVector2();
@@ -468,16 +503,7 @@ namespace dxf_to_surface.src.events_handler
             he.PrevHalfEdgeId = br.ReadInt32();
             he.TwinHalfEdgeId = br.ReadInt32();
 
-            bool hasLeftRegion = br.ReadBoolean();
-            if (hasLeftRegion)
-            {
-                int regionId = br.ReadInt32();
-                // he.LeftRegionId = regionId;    // store ID here; resolve after all regions are read
-            }
-            else
-            {
-                he.LeftRegion = null;          // or null, depending on your type
-            }
+            he.LeftRegionId = br.ReadInt32();
 
             return he;
         }
@@ -488,45 +514,49 @@ namespace dxf_to_surface.src.events_handler
 
             rg.RegionId = br.ReadInt32();
 
-            int outerCount = br.ReadInt32();
-            var outerIds = new List<int>(outerCount);
-            for (int i = 0; i < outerCount; i++)
-                outerIds.Add(br.ReadInt32());
 
-            // --- OuterRingIds (if you still write it; see bug 3) ---
-            var outerRingIds = br.ReadIntList();
+            // --- OuterRingIds ---
+            rg.OuterRingIds = br.ReadIntList();
 
             // --- OuterRingVertices ---
-            var outerRingVerts = br.ReadVector2List();
+            rg.OuterRingVertices = br.ReadVector2List();
 
             // --- Inner rings ---
             int innerRingCount = br.ReadInt32();
-            var innerRings = new List<List<int>>(innerRingCount);
+            List<List<int>> innerRings = new List<List<int>>(innerRingCount);
             for (int i = 0; i < innerRingCount; i++)
             {
                 int heCount = br.ReadInt32();
-                var ring = new List<int>(heCount);
-                for (int j = 0; j < heCount; j++)
-                    ring.Add(br.ReadInt32());
+                List<int> ring = br.ReadIntList();
                 innerRings.Add(ring);
             }
 
+            rg.InnerRingIds = innerRings;
+
             // --- Parent / Children (IDs only) ---
-            int parentId = br.ReadInt32();
+            rg.ParentRegionId = br.ReadInt32();
 
-            int childCount = br.ReadInt32();
-            var childIds = new List<int>(childCount);
-            for (int i = 0; i < childCount; i++)
-                childIds.Add(br.ReadInt32());
+            rg.ChildrenRegionIds = br.ReadIntList();
 
-
-
-            throw new NotImplementedException();
+            return rg;
         }
 
         private static earcutregion_store ReadEarcutRegion(BinaryReader br)
         {
-            throw new NotImplementedException();
+            earcutregion_store er = new earcutregion_store();
+
+            er.regionId = br.ReadInt32();
+            er.outerVertices = br.ReadVector2List();
+
+            int innerRingCount = br.ReadInt32();
+            er.innerVertices = new List<List<Vector2>>(innerRingCount);
+            for (int i = 0; i < innerRingCount; i++)
+            {
+                List<Vector2> ring = br.ReadVector2List();
+                er.innerVertices.Add(ring);
+            }
+
+            return er;
         }
 
 

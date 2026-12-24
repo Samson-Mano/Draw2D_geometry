@@ -64,7 +64,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         // --- Back-pointer to the region (one of the two adjacent regions) ---
         // Convention: this half-edge is on the boundary of the region to its LEFT
         // when traversed StartPoint -> EndPoint.
-        public region_store LeftRegion;       // may be null for the outer infinite face
+        public int LeftRegionId = -1;       // may be null for the outer infinite face
 
 
 

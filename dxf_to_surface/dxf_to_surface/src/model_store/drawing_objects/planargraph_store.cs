@@ -38,11 +38,11 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
         public Dictionary<int, halfedge_store> HalfEdges { get; set; } = new Dictionary<int, halfedge_store>();
 
-        public List<region_store> Regions { get; set; } = new List<region_store>();
+        public Dictionary<int, region_store> Regions { get; set; } = new Dictionary<int, region_store>();
 
         public List<earcutregion_store> EarcutRegions { get; set; } = new List<earcutregion_store>();
 
-        private bool IsEarcutRegionsSet = false;
+        public bool IsEarcutRegionsSet = false;
 
         private Vector2 geom_center;
         private float model_scale;
@@ -58,10 +58,10 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         public planargraph_store(linelist_store line_data,
             circlelist_store circle_data,
             ellipselist_store ellipse_data,
-            splinelist_store spline_data, 
+            splinelist_store spline_data,
             Vector2 geometry_center, double model_scale_factor)
         {
-            
+
             this.geom_center = geometry_center;
             this.model_scale = (float)model_scale_factor;
 
@@ -164,7 +164,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
 
             // Create regions from half-edges
-            this.Regions = new List<region_store>();
+            this.Regions = new Dictionary<int, region_store>();
 
             // Create regions from half-edges for full circles and ellipses (type=0) that have no start/end points
             // and splines that are closed (start/end points coincide)
@@ -381,7 +381,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                 };
 
                 region.AddIsolatedClosedPrimitive(ringHe);
-                Regions.Add(region);
+                Regions[region.RegionId] = region; // Add the region to the Regions dictionary
             }
         }
 
@@ -571,7 +571,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
                 region_store region = new region_store { RegionId = Regions.Count };
                 region.AddOuterRing(loopHalfEdges);
-                Regions.Add(region);
+                Regions[region.RegionId] = region; // Add the region to the Regions dictionary
             }
 
 
@@ -648,9 +648,9 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             // 1. Compute area and interior points for each region
             List<face_store> faceList = new List<face_store>();
 
-            foreach (region_store region in Regions)
+            foreach (region_store region in Regions.Values)
             {
-                double area = SignedAreaOfRing(region.OuterRing);
+                double area = SignedAreaOfRing(HalfEdges, region.OuterRingIds);
                 face_store face = new face_store
                 {
                     Region = region,
@@ -667,8 +667,8 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             // Reset all links before building them
             foreach (var face in faceList)
             {
-                face.Region.Parent = null;
-                face.Region.Children = new List<region_store>();
+                face.Region.ParentRegionId = -1;
+                face.Region.ChildrenRegionIds = new List<int>();
             }
 
 
@@ -679,10 +679,10 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
                 for (int j = i - 1; j >= 0; j--)   // smallest of the larger faces first
                 {
-                    if (IsPointInRing(faceList[i].InteriorPt, faceList[j].Region.OuterRing))
+                    if (IsPointInRing(faceList[i].InteriorPt, faceList[j].Region.OuterRingIds))
                     {
-                        child.Parent = faceList[j].Region;
-                        child.Parent.Children.Add(child);
+                        child.ParentRegionId = faceList[j].Region.RegionId;
+                        faceList[j].Region.ChildrenRegionIds.Add(child.RegionId);
                         break;
                     }
                 }
@@ -690,14 +690,14 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
 
             // 4. Assign holes: for each region at odd depth, its twin cycle is a hole of its parent.
-            foreach (var r in Regions)
+            foreach (region_store r in Regions.Values)
             {
-                r.InnerRings = new List<List<halfedge_store>>();
+                r.InnerRingIds = new List<List<int>>();
             }
 
 
 
-            foreach (var r in Regions)
+            foreach (region_store r in Regions.Values)
             {
                 //if (r.RegionId == 3)
                 //{
@@ -708,14 +708,19 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
                 // if (Depth(r) % 2 == 1 && r.Parent != null)
 
-                if (r.Parent != null)
+                if (r.ParentRegionId != -1)
                 {
                     // r is a "hole" face — its twin boundary belongs to r.Parent's InnerRings.
-                    var cwHole = r.OuterRing
-                        .Select(he => this.HalfEdges[he.TwinHalfEdgeId])
+                    List<int> OuterRingIds = r.OuterRingIds;
+
+                    List<int> cwHole = OuterRingIds
+                        .Select(he => this.HalfEdges[he].TwinHalfEdgeId)
                         .Reverse()
                         .ToList();
-                    r.Parent.InnerRings.Add(cwHole);
+
+                    Regions[r.ParentRegionId].InnerRingIds.Add(cwHole);
+
+                    // r.Parent.InnerRings.Add(cwHole);
                 }
             }
 
@@ -735,13 +740,16 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             double t = 0.0;
 
 
-            foreach (region_store r in Regions)
+            foreach (region_store r in Regions.Values)
             {
                 // Convert the outer ring to a list of Vector2 points (CCW)
                 List<Vector2> outerRing = new List<Vector2>();
 
-                foreach (halfedge_store he in r.OuterRing)
+                foreach (int heId in r.OuterRingIds)
                 {
+                    if (!HalfEdges.TryGetValue(heId, out var he))
+                        throw new KeyNotFoundException($"Half-edge id {heId} not in HalfEdges dictionary");
+
                     if (he.Kind == PrimitiveKind.Line)
                     {
                         for (int i = 1; i <= SEGMENTS_PER_LINE; i++)
@@ -766,13 +774,16 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
                 List<List<Vector2>> innerRings = new List<List<Vector2>>();
 
-                foreach (var innerRing in r.InnerRings)
+                foreach (List<int> innerRingIds in r.InnerRingIds)
                 {
                     // Convert the inner ring to a list of Vector2 points (CW)
                     List<Vector2> innerRingPoints = new List<Vector2>();
 
-                    foreach (var he in innerRing)
+                    foreach (int heId in innerRingIds)
                     {
+                        if (!HalfEdges.TryGetValue(heId, out var he))
+                            throw new KeyNotFoundException($"Half-edge id {heId} not in HalfEdges dictionary");
+
 
                         if (he.Kind == PrimitiveKind.Line)
                         {
@@ -791,16 +802,19 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                             }
                         }
                     }
+
                     innerRings.Add(innerRingPoints);
                 }
 
-                        earcutregion_store er = new earcutregion_store();
+
+                earcutregion_store er = new earcutregion_store();
                 er.add_region(r.RegionId, outerRing, innerRings);
 
 
                 EarcutRegions.Add(er);
             }
         }
+
 
 
         public void paint_regions()
@@ -841,16 +855,16 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         }
 
 
-        public int Depth(region_store r)
-        {
-            int depth = 0;
-            while (r.Parent != null)
-            {
-                depth++;
-                r = r.Parent;
-            }
-            return depth;
-        }
+        //public int Depth(region_store r)
+        //{
+        //    int depth = 0;
+        //    while (r.Parent != null)
+        //    {
+        //        depth++;
+        //        r = r.Parent;
+        //    }
+        //    return depth;
+        //}
 
 
 
@@ -868,8 +882,11 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
             var points = new List<Vector2>();
 
-            foreach (halfedge_store he in region.OuterRing)
+            foreach (int heId in region.OuterRingIds)
             {
+                if (!HalfEdges.TryGetValue(heId, out var he))
+                    throw new KeyNotFoundException($"Half-edge id {heId} not in HalfEdges dictionary");
+
                 if (he.Kind == PrimitiveKind.Line)
                 {
                     for (int i = 1; i <= SEGMENTS_PER_LINE; i++)
@@ -901,7 +918,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
                     k = i;
                 }
             }
-                
+
             float y = 0.5f * (ys[k] + ys[k + 1]);
 
             // Crossings against true edges.
@@ -938,12 +955,15 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         /// ignores holes). Uses ray casting with a horizontal ray towards +X, sampled per
         /// half-edge with adaptive density.
         /// </summary>
-        private bool IsPointInRing(Vector2 pt, List<halfedge_store> ring)
+        private bool IsPointInRing(Vector2 pt, List<int> ringIds)
         {
             int crossings = 0;
 
-            foreach (var he in ring)
+            foreach (var heId in ringIds)
             {
+                if (!HalfEdges.TryGetValue(heId, out var he))
+                    throw new KeyNotFoundException($"Half-edge id {heId} not in HalfEdges dictionary");
+
                 if (he.Kind == PrimitiveKind.Line)
                 {
                     Vector2 a = he.StartPoint, b = he.EndPoint;

@@ -355,8 +355,68 @@ namespace dxf_to_surface
 
         private void exportFDMSurfaceToolStripMenuItem_Click(object sender, EventArgs e)
         {
+            if(modeldata.IsModelSet == false)
+            {
+                // MessageBox.Show("No model data to export. Please import a model first.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
+
+            SaveFileDialog saveFileDialog = new SaveFileDialog
+            {
+                Title = "Export Model File",
+                Filter = "FDMSurface Files (*.fdms)|*.fdms|All Files (*.*)|*.*",
+                // InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)
+            };
+
+            if (saveFileDialog.ShowDialog() == DialogResult.OK)
+            {
+                string filePath = saveFileDialog.FileName;
+                try
+                {
+                    modeldata.exportBINFile(filePath);
+                    // Do something with the file content, e.g., parse the model
+                    // MessageBox.Show("Model file exported successfully!", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"Error writing binary file: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            }
 
         }
+
+
+
+        private void importFDMSurfaceToolStripMenuItem_Click(object sender, EventArgs e)
+        {
+            OpenFileDialog openFileDialog = new OpenFileDialog
+            {
+                Title = "Import Model File",
+                Filter = "FDMSurface Files (*.fdms)|*.fdms|All Files (*.*)|*.*",
+                // InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)
+            };
+
+            if (openFileDialog.ShowDialog() == DialogResult.OK)
+            {
+                string filePath = openFileDialog.FileName;
+                try
+                {
+                    modeldata.importBINFile(filePath);
+
+                    modeldata.graphic_events_control.update_drawing_area_size(glControl_main_panel.Width,
+                glControl_main_panel.Height);
+
+                    // Do something with the file content, e.g., parse the model
+                    // MessageBox.Show("Model file loaded successfully!", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"Error reading binary file: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            }
+        }
+
 
         private void exitToolStripMenuItem_Click(object sender, EventArgs e)
         {
@@ -549,8 +609,8 @@ namespace dxf_to_surface
         }
 
 
+
         #endregion
 
- 
     }
 }
