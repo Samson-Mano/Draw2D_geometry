@@ -275,7 +275,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
 
         private void InitializeBuffers()
         {
-            // Label buffer
+            // Drawing buffer
             _ellipseVAO = new VertexArray();
             _ellipseVBO = new VertexBuffer(10);
             _ellipseIBO = new IndexBuffer(10);

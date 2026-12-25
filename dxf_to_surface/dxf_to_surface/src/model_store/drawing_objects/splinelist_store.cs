@@ -198,7 +198,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
             int p = degree;
             int n = controlPoints.Count - 1;
             double uMin = knots[p];
-            double uMax = knots[n + 1];
+            double uMax = knots[p + n]; // knots[n + 1];
 
             if (isPeriodic)
             {
@@ -265,7 +265,7 @@ namespace dxf_to_surface.src.model_store.drawing_objects
         public (double[] Params, double[] S) BuildArcLengthTable(int samples = 64)
         {
             double uMin = knots[degree];
-            double uMax = knots[controlPoints.Count - 1 + 1];   // knots[n+1]
+            double uMax = knots[degree + controlPoints.Count - 1]; // knots[controlPoints.Count - 1 + 1];   // knots[n+1]
             if (isPeriodic)
             {
                 // For a periodic spline, the domain is one period; the table covers it.
