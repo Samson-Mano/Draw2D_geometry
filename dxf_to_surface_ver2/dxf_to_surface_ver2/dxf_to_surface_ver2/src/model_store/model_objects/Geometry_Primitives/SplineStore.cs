@@ -30,7 +30,7 @@ namespace dxf_to_surface_ver2.src.model_store.model_objects.Geometry_Primitives
         // fit-point splines (LibreCAD "spline through points"):
         // set controlPoints/weights/knots by *interpolation* at import, OR
         // keep fitPoints and interpolate lazily. Prefer the former.
-        private List<Vector2> FitPoints { get; set; } = new List<Vector2>();  // informational / fallback
+        public List<Vector2> FitPoints { get; private set; } = new List<Vector2>();  // informational / fallback
 
 
         public double[] ArcLengthTableParam { get; private set; }   // null until built

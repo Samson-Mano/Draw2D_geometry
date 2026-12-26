@@ -18,6 +18,10 @@ namespace dxf_to_surface_ver2.src.model_store.drawing_objects
         public DrawingSurfaceListStore SurfaceData { get; set; } = new DrawingSurfaceListStore();
 
 
+        // Edge points dictionary to store the points for each edge (keyed by edge ID)
+        Dictionary<int, List<Vector2>> edgePointsDict = new Dictionary<int, List<Vector2>>();
+
+
         public DrawingDataStore(PlanarGraphStore planarGraph)
         {
             // Initialize the drawing data store
@@ -35,8 +39,8 @@ namespace dxf_to_surface_ver2.src.model_store.drawing_objects
                 
             }
 
-            Dictionary<int, List<Vector2>> edgePointsDict = new Dictionary<int, List<Vector2>>();
 
+            edgePointsDict.Clear();
             // 2. Create edges from half-edges
             foreach (PrimitiveDataStore pData in planarGraph.PrimitiveDatas.Values)
             {

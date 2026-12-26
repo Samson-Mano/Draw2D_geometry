@@ -175,6 +175,7 @@ namespace dxf_to_surface_ver2.src.model_store.model_objects
             PKind = PrimitiveKind.Ellipse;
             EllipseData = new EllipseStore(p_id, t_ellipseCenterPt, t_majorRadius, t_minorRadius,
                 t_rotationAngle, t_startAngle, t_endAngle, arcType);
+            
         }
 
 

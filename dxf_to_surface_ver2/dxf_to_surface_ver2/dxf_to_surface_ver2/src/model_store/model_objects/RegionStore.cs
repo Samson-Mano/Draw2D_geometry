@@ -34,9 +34,5 @@ namespace dxf_to_surface_ver2.src.model_store.model_objects
         }
 
 
-
-
-
-
     }
 }

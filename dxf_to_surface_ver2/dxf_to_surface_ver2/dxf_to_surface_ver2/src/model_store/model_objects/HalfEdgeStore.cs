@@ -11,6 +11,7 @@ namespace dxf_to_surface_ver2.src.model_store.model_objects
 
         // Unique identifier for the half-edge
         public int HalfEdgeId { get; set; } = -1;
+        public int TwinHalfEdgeId { get; set; } = -1;           // the opposite-direction half-edge on the shared edge
 
         public int EdgePrimitiveId { get; set; } = -1;  // unique identifier for the associated primitive (line, circle, ellipse, spline)
 
@@ -29,8 +30,12 @@ namespace dxf_to_surface_ver2.src.model_store.model_objects
         // Circle:  angle in [0, 2π), CCW, measured from +X in world frame
         // Ellipse: eccentric anomaly u in [0, 2π), CCW, measured in the ellipse's local frame
         // Spline:  knot parameter u in [knots[degree], knots[n+1]]
-        public double StartParam { get; set; } = 0.0;
-        public double EndParam { get; set; } = 0.0;
+
+        // ---------------NOT USED -------------------
+        //public double StartParam { get; set; } = 0.0;
+        // public double EndParam { get; set; } = 0.0;
+
+
 
         // --- Orientation ---
         // false = evaluate the primitive's native parameterization from StartParam to EndParam
@@ -42,8 +47,6 @@ namespace dxf_to_surface_ver2.src.model_store.model_objects
         public int NextHalfEdgeId { get; set; } = -1;           // next half-edge CCW around the same region
         public int PrevHalfEdgeId { get; set; } = -1;           // previous half-edge (optional; derivable from Next)
 
-        public int TwinHalfEdgeId { get; set; } = -1;           // the opposite-direction half-edge on the shared edge
-
 
         // --- Back-pointer to the region (one of the two adjacent regions) ---
         // Convention: this half-edge is on the boundary of the region to its LEFT
@@ -51,17 +54,21 @@ namespace dxf_to_surface_ver2.src.model_store.model_objects
         public int LeftRegionId { get; set; } = -1;       // may be null for the outer infinite face
 
 
-        public HalfEdgeStore(int halfEdgeId, int edgePrimitiveId, int startPtId, int endPtId,
-            double startParam, double endParam, bool isReversed)
+        public HalfEdgeStore(int halfEdgeId, int twinHalfEdgeId, int edgePrimitiveId, int startPtId, int endPtId, bool isReversed)
         {
             HalfEdgeId = halfEdgeId;
+            TwinHalfEdgeId = twinHalfEdgeId;
             EdgePrimitiveId = edgePrimitiveId;
             StartPtId = startPtId;
             EndPtId = endPtId;
-            StartParam = startParam;
-            EndParam = endParam;
+            //StartParam = startParam;
+            //EndParam = endParam;
             IsReversed = isReversed;
+
+            // Next, Prev, Twin, and LeftRegion are optional and can be set later
         }
+
+
 
     }
 }

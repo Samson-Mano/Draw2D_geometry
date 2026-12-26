@@ -8,7 +8,8 @@ using System.Numerics;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-
+using dxf_to_surface_ver2.src.model_store.model_objects;
+using dxf_to_surface_ver2.src.model_store.model_objects.Geometry_Primitives;
 
 namespace dxf_to_surface_ver2.src.events_handler
 {
@@ -84,7 +85,7 @@ namespace dxf_to_surface_ver2.src.events_handler
         private const int FORMAT_VERSION = 1;
         private const uint MAGIC = 0x504C4E52; // "PLNR"
 
-        public static void export_FDM_surface(string filePath, planargraph_store planargraph)
+        public static void export_FDM_surface(string filePath, PlanarGraphStore planargraph)
         {
             if (planargraph == null)
             {
@@ -113,39 +114,45 @@ namespace dxf_to_surface_ver2.src.events_handler
 
                     // ---- NodePoints ----
                     // Dictionary<int, node_point_store>
-                    bw.Write(planargraph.NodePoints.Count);
-                    foreach (KeyValuePair<int, planargraph_store.node_point_store> kvp in planargraph.NodePoints)
+                    bw.Write(planargraph.NodeDatas.Count);
+                    foreach (KeyValuePair<int, NodeDataStore> kvp in planargraph.NodeDatas)
                     {
-                        planargraph_store.node_point_store np = kvp.Value;
+                        NodeDataStore np = kvp.Value;
+
                         bw.Write(kvp.Key);          // dictionary key
-                        bw.Write(np.pointId);
-                        bw.WriteVector2(np.Point);         // Vector2 -> 2 floats
-                        bw.WriteIntList(np.OutgoingHalfEdgesId);
+                        bw.Write(np.NodeId);
+                        bw.WriteVector2(np.NodePoint);         // Vector2 -> 2 floats
+                        bw.WriteIntList(np.OutgoingHalfEdgeIds);
                     }
 
                     // ---- HalfEdges ----
-                    bw.Write(planargraph.HalfEdges.Count);
-                    foreach (KeyValuePair<int, halfedge_store> kvp in planargraph.HalfEdges)
+                    bw.Write(planargraph.HalfEdgeDatas.Count);
+                    foreach (KeyValuePair<int, HalfEdgeStore> kvp in planargraph.HalfEdgeDatas)
                     {
                         bw.Write(kvp.Key);
                         WriteHalfEdge(bw, kvp.Value);
                     }
 
                     // ---- Regions ----
-                    bw.Write(planargraph.Regions.Count);
-                    foreach (KeyValuePair<int, region_store> kvp in planargraph.Regions)
+                    bw.Write(planargraph.RegionDatas.Count);
+                    foreach (KeyValuePair<int, RegionStore> kvp in planargraph.RegionDatas)
                     {
                         bw.Write(kvp.Key);
                         WriteRegion(bw, kvp.Value);
                     }
 
 
-                    // ---- EarcutRegions ----
-                    bw.Write(planargraph.EarcutRegions.Count);
-                    foreach (var er in planargraph.EarcutRegions)
+                    // ---- Primitives ----
+                    bw.Write(planargraph.PrimitiveDatas.Count);
+                    foreach (var kvp in planargraph.PrimitiveDatas)
                     {
-                        WriteEarcutRegion(bw, er);
+                        bw.Write(kvp.Key);
+                        WritePrimitives(bw, kvp.Value);
                     }
+
+                    // Write the Geometry Center and Model Scale
+                    bw.WriteVector2(planargraph.GeomCenter);
+                    bw.Write(planargraph.ModelScale);
 
 
                     // ---- Trailing marker (sanity check on read) ----
@@ -159,116 +166,110 @@ namespace dxf_to_surface_ver2.src.events_handler
         }
 
         // ---- Per-type writers for the Primitives ----
-        private static void WritePrimitives(BinaryWriter bw, halfedge_store he)
+        private static void WritePrimitives(BinaryWriter bw, PrimitiveDataStore pdata)
         {
-            bw.Write((byte)he.Kind);   // 0=Line, 1=Circle, 2=Ellipse, 3=Spline
+            bw.Write((byte)pdata.PKind);   // 0=Line, 1=Circle, 2=Ellipse, 3=Spline
 
-            switch (he.Kind)
+            switch (pdata.PKind)
             {
-                case PrimitiveKind.Line: WriteLine(bw, he); break;
-                case PrimitiveKind.Circle: WriteCircle(bw, he); break;
-                case PrimitiveKind.Ellipse: WriteEllipse(bw, he); break;
-                case PrimitiveKind.Spline: WriteSpline(bw, he); break;
+                case PrimitiveKind.Line: WriteLine(bw, pdata); break;
+                case PrimitiveKind.Circle: WriteCircle(bw, pdata); break;
+                case PrimitiveKind.Ellipse: WriteEllipse(bw, pdata); break;
+                case PrimitiveKind.Spline: WriteSpline(bw, pdata); break;
             }
 
         }
 
-        private static void WriteLine(BinaryWriter bw, halfedge_store he)
+        private static void WriteLine(BinaryWriter bw, PrimitiveDataStore pdata)
         {
             // Line-specific data: line_id, startPt, endPt
-            bw.Write(he.Line.line_id); // Int
-            bw.WriteVector2(he.Line.lineStartPt);
-            bw.WriteVector2(he.Line.lineEndPt);
+            bw.Write(pdata.LineData.LineId); // Int
+            bw.WriteVector2(pdata.LineData.LineStartPt);
+            bw.WriteVector2(pdata.LineData.LineEndPt);
 
         }
 
-        private static void WriteCircle(BinaryWriter bw, halfedge_store he)
+        private static void WriteCircle(BinaryWriter bw, PrimitiveDataStore pdata)
         {
             // Circle-specific data: circle_id, centerPt, radius
-            bw.Write(he.Circle.circle_id); // Int
-            bw.WriteVector2(he.Circle.circleCenterPt);
-            bw.Write(he.Circle.circleRadius); // double
-            bw.Write(he.Circle.startAngle); // double
-            bw.Write(he.Circle.endAngle); // double
-            bw.Write(he.Circle.type); // Int 0 for full circle, 1 for arc
-            bw.WriteVector2(he.Circle.arcStartPt); // Vector2
-            bw.WriteVector2(he.Circle.arcEndPt); // Vector2
+            bw.Write(pdata.CircleData.CircleId); // Int
+            bw.WriteVector2(pdata.CircleData.CircleCenterPt);
+            bw.Write(pdata.CircleData.CircleRadius); // double
+            bw.Write(pdata.CircleData.StartAngle); // double
+            bw.Write(pdata.CircleData.EndAngle); // double
+
+            int type = pdata.CircleData.Type == ArcType.Full ? 0 : 1; // 0 for full circle, 1 for arc
+
+            bw.Write(type); // Int 0 for full circle, 1 for arc
 
         }
 
-        private static void WriteEllipse(BinaryWriter bw, halfedge_store he)
+        private static void WriteEllipse(BinaryWriter bw, PrimitiveDataStore pdata)
         {
             // Ellipse-specific data: ellipse_id, centerPt, majorAxisPt, minorAxisLength
-            bw.Write(he.Ellipse.ellipse_id); // Int
-            bw.WriteVector2(he.Ellipse.ellipseCenterPt);
-            bw.Write(he.Ellipse.ellipseMajorAxis); // double
-            bw.Write(he.Ellipse.ellipseMinorAxis); // double
-            bw.Write(he.Ellipse.ellipseRotationAngle); // double
-            bw.Write(he.Ellipse.type);
-            bw.Write(he.Ellipse.startParameter); // double
-            bw.Write(he.Ellipse.endParameter); // double
-            bw.WriteVector2(he.Ellipse.arcStartPt); // Vector2
-            bw.WriteVector2(he.Ellipse.arcEndPt); // Vector2
+            bw.Write(pdata.EllipseData.EllipseId); // Int
+            bw.WriteVector2(pdata.EllipseData.EllipseCenterPt);
+            bw.Write(pdata.EllipseData.EllipseMajorRadius); // double
+            bw.Write(pdata.EllipseData.EllipseMinorRadius); // double
+            bw.Write(pdata.EllipseData.EllipseRotationAngle); // double
+            bw.Write(pdata.EllipseData.StartAngle); // double
+            bw.Write(pdata.EllipseData.EndAngle); // double
+
+            int type = pdata.EllipseData.Type == ArcType.Full ? 0 : 1; // 0 for full ellipse, 1 for elliptical arc
+
+            bw.Write(type);
 
         }
 
-        private static void WriteSpline(BinaryWriter bw, halfedge_store he)
+        private static void WriteSpline(BinaryWriter bw, PrimitiveDataStore pdata)
         {
             // Spline-specific data: spline_id, controlPoints, degree
-            bw.Write(he.Spline.spline_id); // Int
-            bw.Write(he.Spline.degree); // Int
-            bw.WriteVector2List(he.Spline.controlPoints); // List<Vector2>
-            bw.WriteDoubleList(he.Spline.weights); // List<double>
-            bw.WriteDoubleList(he.Spline.knots); // List<double>
-            bw.Write(he.Spline.isClosed); // bool
-            bw.Write(he.Spline.isPeriodic); // bool
-            bw.Write(he.Spline.isRational); // bool
-            bw.WriteVector2(he.Spline.splinestartPt); // Vector2
-            bw.WriteVector2(he.Spline.splineendPt); // Vector2
-            bw.WriteVector2List(he.Spline.fitPoints); // List<Vector2>
+            bw.Write(pdata.SplineData.SplineId); // Int
+            bw.Write(pdata.SplineData.Degree); // Int
+            bw.WriteVector2List(pdata.SplineData.ControlPoints); // List<Vector2>
+            bw.WriteDoubleList(pdata.SplineData.Weights); // List<double>
+            bw.WriteDoubleList(pdata.SplineData.Knots); // List<double>
+            bw.Write(pdata.SplineData.IsClosed); // bool
+            bw.Write(pdata.SplineData.IsPeriodic); // bool
+            bw.Write(pdata.SplineData.IsRational); // bool
+            bw.WriteVector2List(pdata.SplineData.FitPoints); // List<Vector2>
 
         }
 
-        private static void WriteHalfEdge(BinaryWriter bw, halfedge_store he)
+        private static void WriteHalfEdge(BinaryWriter bw, HalfEdgeStore he)
         {
-            bw.Write(he.HalfEdgeId);
+            bw.Write(he.HalfEdgeId); // Identifier for the half-edge
+            bw.Write(he.TwinHalfEdgeId); // Opposite-direction half-edge on the shared edge
 
-            WritePrimitives(bw, he);
+            bw.Write(he.EdgePrimitiveId); // Identifier for the associated primitive
 
-            bw.Write(he.startPtId);
-            bw.Write(he.endPtId);
+            bw.Write(he.StartPtId); // Index of the start point in the vertex list
+            bw.Write(he.EndPtId); // Index of the end point in the vertex list
 
-            bw.Write(he.StartParam);
-            bw.Write(he.EndParam);
+            // bw.Write(he.StartParam); // Start parameter of the half-edge
+            // bw.Write(he.EndParam); // End parameter of the half-edge
 
-            bw.Write(he.Reversed);
+            bw.Write(he.IsReversed); // Indicates if the half-edge is reversed
 
-            bw.Write(he.Length);
-
-            bw.WriteVector2(he.StartPoint);
-            bw.WriteVector2(he.EndPoint);
-
-            bw.Write(he.NextHalfEdgeId);
-            bw.Write(he.PrevHalfEdgeId);
-            bw.Write(he.TwinHalfEdgeId);
-
-            bw.Write(he.LeftRegionId);
+            bw.Write(he.NextHalfEdgeId); // Next half-edge CCW around the same region
+            bw.Write(he.PrevHalfEdgeId); // Previous half-edge 
+  
+            bw.Write(he.LeftRegionId); // Identifier for the left region
 
         }
 
-        private static void WriteRegion(BinaryWriter bw, region_store rg)
+        private static void WriteRegion(BinaryWriter bw, RegionStore rg)
         {
 
-            bw.Write(rg.RegionId);
+            bw.Write(rg.RegionId); // Unique identifier for the region
 
-            bw.WriteIntList(rg.OuterRingIds);
-            bw.WriteVector2List(rg.OuterRingVertices);
+            bw.WriteIntList(rg.OuterRingHalfEdgeIds); // List of outer ring IDs
 
 
             // Write the inner ring count
-            bw.Write(rg.InnerRingIds.Count);
+            bw.Write(rg.InnerRingHalfEdgeIds.Count);
 
-            foreach (List<int> innerRing in rg.InnerRingIds)
+            foreach (List<int> innerRing in rg.InnerRingHalfEdgeIds)
             {
                 bw.WriteIntList(innerRing);
             }
@@ -277,33 +278,16 @@ namespace dxf_to_surface_ver2.src.events_handler
             bw.Write(rg.ParentRegionId);
 
             // Write the children region IDs
-            bw.WriteIntList(rg.ChildrenRegionIds);
+            bw.WriteIntList(rg.ChildRegionIds); // List of child region IDs
             
         }
 
 
 
-        private static void WriteEarcutRegion(BinaryWriter bw, earcutregion_store er)
-        {
-            bw.Write(er.regionId);
-
-            bw.WriteVector2List(er.outerVertices);
-
-            // Write the inner rings
-            bw.Write(er.innerVertices.Count);
-
-            foreach (List<Vector2> innerRing in er.innerVertices)
-            {
-                bw.WriteVector2List(innerRing);
-            }
-
-        }
-
-
 
         //__________________________________________________________________________________________________________________
         //__________________________________________________________________________________________________________________
-        public static planargraph_store import_FDM_surface(string filePath)
+        public static PlanarGraphStore import_FDM_surface(string filePath)
         {
             if (!File.Exists(filePath))
             {
@@ -330,10 +314,12 @@ namespace dxf_to_surface_ver2.src.events_handler
                         return null;
                     }
 
-                    var pg = new planargraph_store();
-
+          
                     // ---- NodePoints ----
                     int nodeCount = br.ReadInt32();
+
+                    Dictionary<int, NodeDataStore> nodePoints = new Dictionary<int, NodeDataStore>(nodeCount);
+
                     for (int i = 0; i < nodeCount; i++)
                     {
                         int key = br.ReadInt32();
@@ -341,46 +327,58 @@ namespace dxf_to_surface_ver2.src.events_handler
                         Vector2 pt = br.ReadVector2();
                         List<int> outgoingIds = br.ReadIntList();
 
-                        planargraph_store.node_point_store np = new planargraph_store.node_point_store(pointId, pt);
-                        np.OutgoingHalfEdgesId = outgoingIds;
-                        pg.NodePoints[key] = np;
+                       NodeDataStore nd = new NodeDataStore(pointId, pt);
+                        nd.OutgoingHalfEdgesId = outgoingIds;
+                        nodePoints[key] = nd;
                     }
 
                     // ---- HalfEdges ----
                     int heCount = br.ReadInt32();
-                    pg.HalfEdges = new Dictionary<int, halfedge_store>(heCount);
+                    Dictionary<int, HalfEdgeStore> halfEdges = new Dictionary<int, HalfEdgeStore>(heCount);
 
                     for (int i = 0; i < heCount; i++)
                     {
                         int key = br.ReadInt32();
-                        pg.HalfEdges[key] = ReadHalfEdge(br);
+                        halfEdges[key] = ReadHalfEdge(br);
                     }
 
 
                     // ---- Regions ----
                     int regionCount = br.ReadInt32();
-                    pg.Regions = new Dictionary<int, region_store>(regionCount);
+                    Dictionary<int, RegionStore> regions = new Dictionary<int, RegionStore>(regionCount);
 
                     for (int i = 0; i < regionCount; i++)
                     {
                         int key = br.ReadInt32();
-                        pg.Regions[key] = ReadRegion(br);
+                        regions[key] = ReadRegion(br);
 
                     }
 
 
-                    // ---- EarcutRegions ----
-                    int earcutCount = br.ReadInt32();
-                    pg.EarcutRegions = new List<earcutregion_store>(earcutCount);
-                    for (int i = 0; i < earcutCount; i++)
+                    // ---- Primitives ----
+                    int primitiveCount = br.ReadInt32();
+                    Dictionary<int, PrimitiveDataStore> primitives = new Dictionary<int, PrimitiveDataStore>(primitiveCount);
+
+                    for (int i = 0; i < primitiveCount; i++)
                     {
-                        earcutregion_store er = ReadEarcutRegion(br);
-                        er.add_region(er.regionId, er.outerVertices, er.innerVertices);
-                        
-                        pg.EarcutRegions.Add(er);
+                        int key = br.ReadInt32();
+                        primitives[key] = ReadPrimitives(br);
                     }
 
-                    pg.IsEarcutRegionsSet = true; // Mark that EarcutRegions have been set
+                    // Read the Geometry Center and Model Scale
+                    Vector2 GeomCenter = br.ReadVector2();
+                    double GeomScale = br.ReadDouble();
+
+                    // Create the PlanarGraphStore with the read data
+                    PlanarGraphStore pg = new PlanarGraphStore(
+                        nodePoints,
+                        halfEdges,
+                        regions,
+                        primitives,
+                        GeomCenter,
+                        GeomScale
+                    );
+
 
 
                     // ---- Trailing marker ----
@@ -398,166 +396,154 @@ namespace dxf_to_surface_ver2.src.events_handler
 
         // ---- Per-type readers for the Primitives ----
 
-        private static void ReadPrimitives(BinaryReader br, halfedge_store he)
+        private static PrimitiveDataStore ReadPrimitives(BinaryReader br)
         {
-            he.Kind = (PrimitiveKind)br.ReadByte();
+            PrimitiveDataStore pdata = null;
+            PrimitiveKind PKind= (PrimitiveKind)br.ReadByte();
 
-            switch (he.Kind)
+            switch (PKind)
             {
-                case PrimitiveKind.Line: ReadLine(br, he); break;
-                case PrimitiveKind.Circle: ReadCircle(br, he); break;
-                case PrimitiveKind.Ellipse: ReadEllipse(br, he); break;
-                case PrimitiveKind.Spline: ReadSpline(br, he); break;
+                case PrimitiveKind.Line: ReadLine(br,ref pdata); break;
+                case PrimitiveKind.Circle: ReadCircle(br, ref pdata); break;
+                case PrimitiveKind.Ellipse: ReadEllipse(br,ref pdata); break;
+                case PrimitiveKind.Spline: ReadSpline(br, ref pdata); break;
                 default:
                     {
-                        MessageBox.Show($"Unknown PrimitiveKind in file: {he.Kind}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        MessageBox.Show($"Unknown PrimitiveKind in file: {PKind}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
                         break;
                     }
             }
+
+            return pdata;
         }
 
-        private static void ReadLine(BinaryReader br, halfedge_store he)
+        private static void ReadLine(BinaryReader br, ref PrimitiveDataStore pdata)
         {
-            line_store line = new line_store();           
-            line.line_id = br.ReadInt32();
-            line.lineStartPt = br.ReadVector2();
-            line.lineEndPt = br.ReadVector2();
-            he.Line = line;
+            int LineId = br.ReadInt32();
+            Vector2 LineStartPt = br.ReadVector2();
+            Vector2 LineEndPt = br.ReadVector2();
+
+            pdata = new PrimitiveDataStore(LineId, LineStartPt, LineEndPt);
         }
 
-        private static void ReadCircle(BinaryReader br, halfedge_store he)
+        private static void ReadCircle(BinaryReader br, ref PrimitiveDataStore pdata)
         {
-            circle_store c = new circle_store();             
-            c.circle_id = br.ReadInt32();
-            c.circleCenterPt = br.ReadVector2();
-            c.circleRadius = br.ReadDouble();
-            c.startAngle = br.ReadDouble();
-            c.endAngle = br.ReadDouble();
-            c.type = br.ReadInt32();
-            c.arcStartPt = br.ReadVector2();
-            c.arcEndPt = br.ReadVector2();
-            he.Circle = c;
+            int CircleId = br.ReadInt32();
+            Vector2 CircleCenterPt = br.ReadVector2();
+            double CircleRadius = br.ReadDouble();
+            double StartAngle = br.ReadDouble();
+            double EndAngle = br.ReadDouble();
+            int type = br.ReadInt32();
+
+            ArcType arcType = (type == 0) ? ArcType.Full : ArcType.Arc;
+
+            pdata = new PrimitiveDataStore(CircleId, CircleCenterPt, CircleRadius, StartAngle, EndAngle, arcType);
+
         }
 
-        private static void ReadEllipse(BinaryReader br, halfedge_store he)
+        private static void ReadEllipse(BinaryReader br, ref PrimitiveDataStore pdata)
         {
-            ellipse_store e = new ellipse_store();           
-            e.ellipse_id = br.ReadInt32();
-            e.ellipseCenterPt = br.ReadVector2();
-            e.ellipseMajorAxis = br.ReadDouble();
-            e.ellipseMinorAxis = br.ReadDouble();
-            e.ellipseRotationAngle = br.ReadDouble();
-            e.type = br.ReadInt32();
-            e.startParameter = br.ReadDouble();
-            e.endParameter = br.ReadDouble();
-            e.arcStartPt = br.ReadVector2();
-            e.arcEndPt = br.ReadVector2();
+            int EllipseId = br.ReadInt32();
+            Vector2 EllipseCenterPt = br.ReadVector2();
+            double EllipseMajorRadius = br.ReadDouble();
+            double EllipseMinorRadius = br.ReadDouble();
+            double EllipseRotationAngle = br.ReadDouble();
+            double StartAngle = br.ReadDouble();
+            double EndAngle = br.ReadDouble();
 
-            e.BuildArcLengthTable(); // Rebuild the arc length table after reading the ellipse data
-            he.Ellipse = e;
+            int type = br.ReadInt32();
+
+            ArcType arcType = (type == 0) ? ArcType.Full : ArcType.Arc;
+
+            pdata = new PrimitiveDataStore(EllipseId, EllipseCenterPt, EllipseMajorRadius, EllipseMinorRadius,
+                EllipseRotationAngle, StartAngle, EndAngle, arcType);
         }
 
-        private static void ReadSpline(BinaryReader br, halfedge_store he)
+        private static void ReadSpline(BinaryReader br, ref PrimitiveDataStore pdata)
         {
-            spline_store s = new spline_store();            
-            s.spline_id = br.ReadInt32();
-            s.degree = br.ReadInt32();
-            s.controlPoints = br.ReadVector2List();
-            s.weights = br.ReadDoubleList();
-            s.knots = br.ReadDoubleList();
-            s.isClosed = br.ReadBoolean();
-            s.isPeriodic = br.ReadBoolean();
-            s.isRational = br.ReadBoolean();
-            s.splinestartPt = br.ReadVector2();
-            s.splineendPt = br.ReadVector2();
-            s.fitPoints = br.ReadVector2List();
+            int SplineId = br.ReadInt32();
+            int Degree = br.ReadInt32();
+            List<Vector2> ControlPoints = br.ReadVector2List();
+            List<double> Weights = br.ReadDoubleList();
+            List<double> Knots = br.ReadDoubleList();
+            bool IsClosed = br.ReadBoolean();
+            bool IsPeriodic = br.ReadBoolean();
+            bool IsRational = br.ReadBoolean();
+            List<Vector2> FitPoints = br.ReadVector2List();
 
-            s.BuildArcLengthTable(); // Rebuild the arc length table after reading the spline data
-            he.Spline = s;
+            pdata = new PrimitiveDataStore(SplineId, Degree, ControlPoints, Weights, Knots,
+                IsClosed, IsPeriodic, IsRational, FitPoints);
+
         }
 
         // ---- Per-type readers ----
 
-        private static halfedge_store ReadHalfEdge(BinaryReader br)
+        private static HalfEdgeStore ReadHalfEdge(BinaryReader br)
         {
-            var he = new halfedge_store();
+            int HalfEdgeId = br.ReadInt32();
+            int TwinHalfEdgeId = br.ReadInt32();
 
-            he.HalfEdgeId = br.ReadInt32();
+            int PrimitiveId = br.ReadInt32();
 
-            ReadPrimitives(br, he);
+            int StartPtId = br.ReadInt32();
+            int EndPtId = br.ReadInt32();
 
-            he.startPtId = br.ReadInt32();
-            he.endPtId = br.ReadInt32();
+            // double StartParam = br.ReadDouble();
+            // double EndParam = br.ReadDouble();
 
-            he.StartParam = br.ReadDouble();   // Double
-            he.EndParam = br.ReadDouble();   // Double
+            bool IsReversed = br.ReadBoolean();
 
-            he.Reversed = br.ReadBoolean();
+            int NextHalfEdgeId = br.ReadInt32();
+            int PrevHalfEdgeId = br.ReadInt32();
+    
 
-            he.Length = br.ReadDouble();       // Double
+            int LeftRegionId = br.ReadInt32();
 
-            he.StartPoint = br.ReadVector2();
-            he.EndPoint = br.ReadVector2();
+            HalfEdgeStore he = new HalfEdgeStore(HalfEdgeId, TwinHalfEdgeId, PrimitiveId, 
+                StartPtId, EndPtId, IsReversed);
 
-            he.NextHalfEdgeId = br.ReadInt32();
-            he.PrevHalfEdgeId = br.ReadInt32();
-            he.TwinHalfEdgeId = br.ReadInt32();
-
-            he.LeftRegionId = br.ReadInt32();
+            he.NextHalfEdgeId = NextHalfEdgeId;
+            he.PrevHalfEdgeId = PrevHalfEdgeId;
+            
+            he.LeftRegionId = LeftRegionId;
 
             return he;
         }
 
-        private static region_store ReadRegion(BinaryReader br)
+        private static RegionStore ReadRegion(BinaryReader br)
         {
-            region_store rg = new region_store();
+            int regionId = br.ReadInt32();
 
-            rg.RegionId = br.ReadInt32();
+            List<int> outerRingIds = br.ReadIntList();
 
+            int InnerRingCount = br.ReadInt32();
 
-            // --- OuterRingIds ---
-            rg.OuterRingIds = br.ReadIntList();
+            List<List<int>> innerRingIds = new List<List<int>>(InnerRingCount);
 
-            // --- OuterRingVertices ---
-            rg.OuterRingVertices = br.ReadVector2List();
-
-            // --- Inner rings ---
-            int innerRingCount = br.ReadInt32();
-            List<List<int>> innerRings = new List<List<int>>(innerRingCount);
-            for (int i = 0; i < innerRingCount; i++)
+            for (int i = 0; i < InnerRingCount; i++)
             {
-                int heCount = br.ReadInt32();
-                List<int> ring = br.ReadIntList();
-                innerRings.Add(ring);
+                List<int> innerRing = br.ReadIntList();
+                innerRingIds.Add(innerRing);
             }
 
-            rg.InnerRingIds = innerRings;
+            int ParentRegionId = br.ReadInt32();
 
-            // --- Parent / Children (IDs only) ---
-            rg.ParentRegionId = br.ReadInt32();
+            List<int> ChildrenRegionIds = br.ReadIntList();
 
-            rg.ChildrenRegionIds = br.ReadIntList();
+            // Region is stored as direct assignment
+            RegionStore rg = new RegionStore();
+
+            rg.RegionId = regionId;
+            rg.OuterRingHalfEdgeIds = outerRingIds;
+            rg.InnerRingHalfEdgeIds = innerRingIds;
+            rg.ParentRegionId = ParentRegionId;
+            rg.ChildRegionIds = ChildrenRegionIds;
+
 
             return rg;
         }
 
-        private static earcutregion_store ReadEarcutRegion(BinaryReader br)
-        {
-            earcutregion_store er = new earcutregion_store();
-
-            er.regionId = br.ReadInt32();
-            er.outerVertices = br.ReadVector2List();
-
-            int innerRingCount = br.ReadInt32();
-            er.innerVertices = new List<List<Vector2>>(innerRingCount);
-            for (int i = 0; i < innerRingCount; i++)
-            {
-                List<Vector2> ring = br.ReadVector2List();
-                er.innerVertices.Add(ring);
-            }
-
-            return er;
-        }
+      
 
 
     }

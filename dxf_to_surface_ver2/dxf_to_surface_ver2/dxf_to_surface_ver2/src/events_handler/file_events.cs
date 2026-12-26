@@ -2,6 +2,8 @@
 using dxf_to_surface_ver2.src.global_variables;
 using dxf_to_surface_ver2.src.model_store.drawing_objects;
 using dxf_to_surface_ver2.src.model_store.geom_objects;
+using dxf_to_surface_ver2.src.model_store.model_objects;
+using dxf_to_surface_ver2.src.model_store.model_objects.Geometry_Primitives;
 using OpenTK;
 using OpenTK.Graphics;
 using OpenTK.Graphics.OpenGL4;
@@ -13,6 +15,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using static System.Windows.Forms.VisualStyles.VisualStyleElement;
 
 
 
@@ -24,41 +27,20 @@ namespace dxf_to_surface_ver2.src.events_handler
         private static double RoundToSixDigits(double value) => Math.Round(value, 6);
 
 
-
-        private class DxfPoint
-        {
-            public int PtId = 0;
-            public double PtX = 0.0;
-            public double PtY = 0.0;
-
-            public static int IsExist(List<DxfPoint> allPts, DxfPoint thisPt)
-            {
-                foreach (var pt in allPts)
-                {
-                    if (Math.Abs(pt.PtX - thisPt.PtX) < 1e-6 &&
-                        Math.Abs(pt.PtY - thisPt.PtY) < 1e-6)
-                    {
-                        return pt.PtId;
-                    }
-                }
-                return -1;
-            }
-        }
-
         // Equivalent of dxf_lines struct
-        private class DxfLine
+        public class DxfLine
         {
-            public int StartPtId = 0;
-            public int EndPtId = 0;
+            public Vector2 StartPt = new Vector2(0);
+            public Vector2 EndPt = new Vector2(0);
 
-            public static bool IsExist(List<DxfLine> allLines, DxfLine thisLn)
+            public static bool IsExist(Dictionary<int, DxfLine> allLines, DxfLine thisLn)
             {
-                foreach (var ln in allLines)
+                foreach (var ln in allLines.Values)
                 {
-                    if (ln.StartPtId == thisLn.StartPtId && ln.EndPtId == thisLn.EndPtId)
+                    if (ln.StartPt == thisLn.StartPt && ln.EndPt == thisLn.EndPt)
                         return true;
 
-                    if (ln.StartPtId == thisLn.EndPtId && ln.EndPtId == thisLn.StartPtId)
+                    if (ln.StartPt == thisLn.EndPt && ln.EndPt == thisLn.StartPt)
                         return true;
                 }
                 return false;
@@ -66,20 +48,20 @@ namespace dxf_to_surface_ver2.src.events_handler
         }
 
 
-        private class DxfCircle
+        public class DxfCircle
         {
-            public int CenterPtId = 0;
+            public Vector2 CenterPt = new Vector2(0);
             public double Radius = 0.0;
             public double startAngle = 0.0;
             public double endAngle = 0.0;
             public int type = -1; // 0 for circle, 1 for arc
 
 
-            public static bool IsExist(List<DxfCircle> allCircles, DxfCircle thisCircle)
+            public static bool IsExist(Dictionary<int, DxfCircle> allCircles, DxfCircle thisCircle)
             {
-                foreach (var circle in allCircles)
+                foreach (var circle in allCircles.Values)
                 {
-                    if (circle.CenterPtId == thisCircle.CenterPtId &&
+                    if (circle.CenterPt == thisCircle.CenterPt &&
                         circle.type == thisCircle.type &&
                         Math.Abs(circle.Radius - thisCircle.Radius) < 1e-6 &&
                         Math.Abs(circle.startAngle - thisCircle.startAngle) < 1e-6 &&
@@ -90,23 +72,76 @@ namespace dxf_to_surface_ver2.src.events_handler
                 }
                 return false;
             }
+
+
+
+            public void getCircleVertices(ref List<Vector2> circle_vertices, int numSamples = 100)
+            {
+                if (type == 0) // Circle
+                {
+                    for (int i = 0; i < numSamples; i++)
+                    {
+
+                        double angle = (2.0 * Math.PI * i) / (double)numSamples;
+
+                        float x = CenterPt.X + (float)(Radius * Math.Cos(angle));
+                        float y = CenterPt.Y + (float)(Radius * Math.Sin(angle));
+
+                        circle_vertices.Add(new Vector2(x, y));
+                    }
+                }
+                else if (type == 1) // Arc
+                {
+
+                    double startAngleRad = startAngle;
+                    double endAngleRad = endAngle;
+
+                    // DXF arcs sweep counter-clockwise from start to end
+                    double sweep = endAngleRad - startAngleRad;
+
+                    // Wrap into (0, 2π]
+                    sweep = sweep % (2.0 * Math.PI);
+                    if (sweep <= 0.0)
+                    {
+                        sweep += 2.0 * Math.PI;
+                    }
+
+
+                    // Vertex count proportional to sweep, with a minimum of 2 so the loop is valid
+                    int arcVertexCount = Math.Max(2, (int)Math.Ceiling(numSamples * (sweep / (2.0 * Math.PI))));
+
+
+                    for (int i = 0; i < arcVertexCount; i++)
+                    {
+                        double t = (double)i / (double)(arcVertexCount - 1);
+                        double angle = startAngleRad + t * sweep;
+
+                        float x = CenterPt.X + (float)(Radius * Math.Cos(angle));
+                        float y = CenterPt.Y + (float)(Radius * Math.Sin(angle));
+
+                        circle_vertices.Add(new Vector2(x, y));
+                    }
+                }
+
+            }
+
         }
 
 
-        private class DxfEllipse
+        public class DxfEllipse
         {
-            public int CenterPtId = 0;
+            public Vector2 CenterPt = new Vector2(0);
             public double ellipseMajorAxis = 0.0;
             public double ellipseMinorAxis = 0.0;
             public double ellipseRotationAngle = 0.0; // in radians
             public double startParameter = 0.0; // in degrees
             public double endParameter = 0.0; // in degrees
             public int type = -1; // 0 for circle, 1 for arc
-            public static bool IsExist(List<DxfEllipse> allEllipses, DxfEllipse thisEllipse)
+            public static bool IsExist(Dictionary<int, DxfEllipse> allEllipses, DxfEllipse thisEllipse)
             {
-                foreach (var ellipse in allEllipses)
+                foreach (var ellipse in allEllipses.Values)
                 {
-                    if (ellipse.CenterPtId == thisEllipse.CenterPtId &&
+                    if (ellipse.CenterPt == thisEllipse.CenterPt &&
                         ellipse.type == thisEllipse.type &&
                         Math.Abs(ellipse.ellipseMajorAxis - thisEllipse.ellipseMajorAxis) < 1e-6 &&
                         Math.Abs(ellipse.ellipseMinorAxis - thisEllipse.ellipseMinorAxis) < 1e-6 &&
@@ -119,10 +154,77 @@ namespace dxf_to_surface_ver2.src.events_handler
                 }
                 return false;
             }
+
+            public void getEllipseVertices(ref List<Vector2> ellipse_vertices, int numSamples = 100)
+            {
+                if (type == 0) // Full Ellipse
+                {
+                    // Create the rotation matrix for the ellipse
+                    double cosTheta = Math.Cos(ellipseRotationAngle);
+                    double sinTheta = Math.Sin(ellipseRotationAngle);
+
+
+                    for (int i = 0; i < numSamples; i++)
+                    {
+
+                        double angle = (2.0 * Math.PI * i) / (double)numSamples;
+
+                        float x = (float)(CenterPt.X +
+                            ellipseMajorAxis * Math.Cos(angle) * cosTheta - ellipseMinorAxis * Math.Sin(angle) * sinTheta);
+
+                        float y = (float)(CenterPt.Y +
+                            ellipseMajorAxis * Math.Cos(angle) * sinTheta + ellipseMinorAxis * Math.Sin(angle) * cosTheta);
+
+                        ellipse_vertices.Add(new Vector2(x, y));
+
+                    }
+                }
+                else if (type == 1) // Elliptical Arc
+                {
+
+                    // Create the rotation matrix for the ellipse
+                    double cosTheta = Math.Cos(ellipseRotationAngle);
+                    double sinTheta = Math.Sin(ellipseRotationAngle);
+
+
+                    double startAngleRad = startParameter;
+                    double endAngleRad = endParameter;
+
+                    // DXF arcs sweep counter-clockwise from start to end
+                    double sweep = endAngleRad - startAngleRad;
+
+                    // Wrap into (0, 2π]
+                    sweep = sweep % (2.0 * Math.PI);
+                    if (sweep <= 0.0)
+                    {
+                        sweep += 2.0 * Math.PI;
+                    }
+
+
+                    // Vertex count proportional to sweep, with a minimum of 2 so the loop is valid
+                    int arcVertexCount = Math.Max(2, (int)Math.Ceiling(numSamples * (sweep / (2.0 * Math.PI))));
+
+
+                    for (int i = 0; i < arcVertexCount; i++)
+                    {
+                        double t = (double)i / (double)(arcVertexCount - 1);
+                        double angle = startAngleRad + t * sweep;
+
+                        float x = (float)(CenterPt.X +
+                        ellipseMajorAxis * Math.Cos(angle) * cosTheta - ellipseMinorAxis * Math.Sin(angle) * sinTheta);
+
+                        float y = (float)(CenterPt.Y +
+                            ellipseMajorAxis * Math.Cos(angle) * sinTheta + ellipseMinorAxis * Math.Sin(angle) * cosTheta);
+
+                        ellipse_vertices.Add(new Vector2(x, y));
+                    }
+                }
+            }
+
         }
 
 
-        private class DxfSpline
+        public class DxfSpline
         {
             public int degree = 0;
             public int flags = 0; // Flags (bit-coded): 1 = closed, 2 = periodic, 4 = rational, 8 = planar, 16 = linear
@@ -130,28 +232,28 @@ namespace dxf_to_surface_ver2.src.events_handler
             public bool isPeriodic = false;
             public bool isRational = false;
 
-            public List<int> controlPointIds = new List<int>();
-            public List<double> weights = new List<double>();      // same count as controlPointIds (1.0 if not rational)
+            public List<Vector2> controlPoints = new List<Vector2>();
+            public List<double> weights = new List<double>();      // same count as controlPoints (1.0 if not rational)
             public List<double> knotVector = new List<double>();
-            public List<int> fitPointIds = new List<int>();        // used if there are no control points
+            public List<Vector2> fitPoints = new List<Vector2>();        // used if there are no control points
 
-            public static bool IsExist(List<DxfSpline> all, DxfSpline s)
+            public static bool IsExist(Dictionary<int, DxfSpline> all, DxfSpline s)
             {
-                foreach (var e in all)
+                foreach (var e in all.Values)
                 {
                     if (e.degree != s.degree ||
                         e.isClosed != s.isClosed ||
-                        e.controlPointIds.Count != s.controlPointIds.Count ||
-                        e.fitPointIds.Count != s.fitPointIds.Count ||
+                        e.controlPoints.Count != s.controlPoints.Count ||
+                        e.fitPoints.Count != s.fitPoints.Count ||
                         e.knotVector.Count != s.knotVector.Count)
                         continue;
 
                     bool same = true;
-                    for (int i = 0; i < e.controlPointIds.Count && same; i++)
-                        same = e.controlPointIds[i] == s.controlPointIds[i] &&
+                    for (int i = 0; i < e.controlPoints.Count && same; i++)
+                        same = e.controlPoints[i] == s.controlPoints[i] &&
                                Math.Abs(e.weights[i] - s.weights[i]) < 1e-6;
-                    for (int i = 0; i < e.fitPointIds.Count && same; i++)
-                        same = e.fitPointIds[i] == s.fitPointIds[i];
+                    for (int i = 0; i < e.fitPoints.Count && same; i++)
+                        same = e.fitPoints[i] == s.fitPoints[i];
                     for (int i = 0; i < e.knotVector.Count && same; i++)
                         same = Math.Abs(e.knotVector[i] - s.knotVector[i]) < 1e-6;
 
@@ -159,21 +261,171 @@ namespace dxf_to_surface_ver2.src.events_handler
                 }
                 return false;
             }
-        }
 
-        private static int GetOrAddPoint(List<DxfPoint> allPts, DxfPoint pt)
-        {
-            int id = DxfPoint.IsExist(allPts, pt);
-            if (id == -1)
+            // Evaluate this spline's homogeneous coords at u (clamps/wraps u first).
+            private void EvalHomogeneous(double u, out double xw, out double yw, out double w)
             {
-                id = allPts.Count;
-                pt.PtId = id;
-                allPts.Add(pt);
+                int p = degree;
+                int n = controlPoints.Count - 1;
+
+                double uc = ClampParam(u);
+
+                // Pack control points + weights into homogeneous arrays.
+                int count = controlPoints.Count;
+                var dx = new double[count];
+                var dy = new double[count];
+                var dw = new double[count];
+                for (int i = 0; i < count; i++)
+                {
+                    double wi = isRational ? weights[i] : 1.0;
+                    dx[i] = controlPoints[i].X * wi;
+                    dy[i] = controlPoints[i].Y * wi;
+                    dw[i] = wi;
+                }
+
+                DeBoorCore(p, dx, dy, dw, knotVector.ToArray(), n, uc, out xw, out yw, out w);
             }
-            return id;
+
+            private double ClampParam(double u)
+            {
+                int p = degree;
+                int n = controlPoints.Count - 1;
+                double uMin = knotVector[p];
+                double uMax = knotVector[p + n]; // knotVector[n + 1];
+
+                if (isPeriodic)
+                {
+                    double span = uMax - uMin;
+                    if (span <= 0.0)
+                        return uMin;                       // degenerate periodic: collapse to uMin
+                                                           // Wrap into [uMin, uMin + span). The double-mod handles negative u.
+                    return uMin + ((u - uMin) % span + span) % span;
+                }
+
+                if (u < uMin) return uMin;
+                if (u > uMax) return uMax;
+                return u;
+            }
+
+
+            private Vector2 GetSplinePoint(double u)
+            {
+                double x, y;
+
+                EvalHomogeneous(u, out double xw, out double yw, out double w);
+                if (isRational && Math.Abs(w) > 1e-12)
+                {
+                    x = xw / w;
+                    y = yw / w;
+                }
+                else
+                {
+                    x = xw;
+                    y = yw;
+                }
+
+                return new Vector2((float)x, (float)y);
+            }
+
+
+            // Pure De Boor recursion on the arrays. No `this` access.
+            private static void DeBoorCore(
+                int p, double[] dx, double[] dy, double[] dw,
+                double[] knots, int n, double u,
+                out double xw, out double yw, out double w)
+            {
+                int k;
+                if (u >= knots[n + 1]) k = n;
+                else
+                {
+                    int lo = p, hi = n + 1;
+                    while (hi - lo > 1)
+                    {
+                        int mid = (lo + hi) >> 1;
+                        if (u < knots[mid]) hi = mid; else lo = mid;
+                    }
+                    k = lo;
+                }
+
+                int m = p + 1;
+                var bx = new double[m];
+                var by = new double[m];
+                var bw = new double[m];
+                for (int j = 0; j < m; j++)
+                {
+                    int idx = k - p + j;
+                    bx[j] = dx[idx];
+                    by[j] = dy[idx];
+                    bw[j] = dw[idx];
+                }
+
+                for (int r = 1; r <= p; r++)
+                {
+                    for (int j = p; j >= r; j--)
+                    {
+                        int i = j + k - p;
+                        double denom = knots[i + p - r + 1] - knots[i];
+                        double alpha = denom == 0.0 ? 0.0 : (u - knots[i]) / denom;
+                        bx[j] = (1.0 - alpha) * bx[j - 1] + alpha * bx[j];
+                        by[j] = (1.0 - alpha) * by[j - 1] + alpha * by[j];
+                        bw[j] = (1.0 - alpha) * bw[j - 1] + alpha * bw[j];
+                    }
+                }
+                xw = bx[p]; yw = by[p]; w = bw[p];
+            }
+
+
+            public void getSplineVertices(ref List<Vector2> splineVertices, int numSamples = 100)
+            {
+
+                int p = degree;
+                int n = controlPoints.Count - 1;
+                double uMin = knotVector[p];
+                double uMax = knotVector[p + n]; // knotVector[n + 1];
+                double span = uMax - uMin;
+
+                if (span <= 0.0)
+                {
+                    // Degenerate: emit a single point repeated (or just the point once).
+                    var pt = controlPoints[0];
+                    splineVertices.Add(pt);
+                    return;
+                }
+
+                // For a closed *non-periodic* spline (isClosed && !isPeriodic) the curve
+                // still stops at uMax; the caller is responsible for closing the loop by
+                // connecting the last vertex to the first. For periodic splines the seam
+                // is already continuous, so we sample [uMin, uMax) to avoid duplicating.
+                bool sampleHalfOpen = isPeriodic;
+                int count = numSamples;
+
+                int endExclusive = sampleHalfOpen ? count : count; // same count either way
+                for (int i = 0; i < endExclusive; i++)
+                {
+                    double t = (double)i / (count - 1);     // 0..1 inclusive
+                    if (sampleHalfOpen && i == count - 1) t = 1.0 - 1e-9; // avoid exact seam dup
+                    double u = uMin + t * span;
+
+                    Vector2 pt = GetSplinePoint(u);
+                    splineVertices.Add(pt);
+                }
+
+            }
+
+
+
         }
 
-        public static void import_DXF_file(string filePath, ref drawingdata_store drawingData, ref List<Vector2> nodePtsList, ref bool IsModelSet)
+
+        private static bool IsPointEqual(Vector2 pt1, Vector2 pt2, double tolerance = 1e-6)
+        {
+            return (Math.Abs(pt1.X - pt2.X) < tolerance) && (Math.Abs(pt1.Y - pt2.Y) < tolerance);
+        }
+
+
+
+        public static void import_DXF_file(string filePath, ref List<PrimitiveDataStore> primitives, 
+            ref List<Vector2> nodePtsList, ref bool IsModelSet)
         {
 
             // Read the entire file into a string
@@ -182,13 +434,17 @@ namespace dxf_to_surface_ver2.src.events_handler
             // Split the string into lines
             var lines = new List<string>(fileContents.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None));
 
-            var allDxfPoints = new List<DxfPoint>();
-            var allDxfLines = new List<DxfLine>();
-            var allDxfCircles = new List<DxfCircle>();
-            var allDxfEllipses = new List<DxfEllipse>();
-            var allDxfSplines = new List<DxfSpline>();
+            Dictionary<int, DxfLine> allDxfLines = new Dictionary<int, DxfLine>();
+            Dictionary<int, DxfCircle> allDxfCircles = new Dictionary<int, DxfCircle>();
+            Dictionary<int, DxfEllipse> allDxfEllipses = new Dictionary<int, DxfEllipse>();
+            Dictionary<int, DxfSpline> allDxfSplines = new Dictionary<int, DxfSpline>();
 
             int j = 0;
+
+            int LineID = 0; // Unique ID for each drawing object
+            int CircleID = 0;
+            int EllipseID = 0;
+            int SplineID = 0;
 
             // Process the lines
             while (j < lines.Count)
@@ -196,50 +452,45 @@ namespace dxf_to_surface_ver2.src.events_handler
                 // Read the LINE Data
                 if (lines[j] == "LINE")
                 {
-                    var lnStartPt = new DxfPoint();
-                    var lnEndPt = new DxfPoint();
+                    Vector2 lnStartPt = new Vector2(0);
+                    Vector2 lnEndPt = new Vector2(0);
 
                     j = j + 5; // Move to the next five lines
                     while (j < lines.Count && lines[j] != "  0")
                     {
                         if (lines[j] == " 10")
                         {
-                            lnStartPt.PtX = double.Parse(lines[j + 1], CultureInfo.InvariantCulture);
+                            lnStartPt.X = float.Parse(lines[j + 1], CultureInfo.InvariantCulture);
                         }
                         else if (lines[j] == " 20")
                         {
-                            lnStartPt.PtY = double.Parse(lines[j + 1], CultureInfo.InvariantCulture);
+                            lnStartPt.Y = float.Parse(lines[j + 1], CultureInfo.InvariantCulture);
                         }
                         else if (lines[j] == " 11")
                         {
-                            lnEndPt.PtX = double.Parse(lines[j + 1], CultureInfo.InvariantCulture);
+                            lnEndPt.X = float.Parse(lines[j + 1], CultureInfo.InvariantCulture);
                         }
                         else if (lines[j] == " 21")
                         {
-                            lnEndPt.PtY = double.Parse(lines[j + 1], CultureInfo.InvariantCulture);
+                            lnEndPt.Y = float.Parse(lines[j + 1], CultureInfo.InvariantCulture);
                         }
 
                         j++;
                     }
 
-                    // Add start point
-                    int startPtId = GetOrAddPoint(allDxfPoints, lnStartPt);
-
-                    // Add end point
-                    int endPtId = GetOrAddPoint(allDxfPoints, lnEndPt);
-
                     // Add line
-                    if (startPtId != endPtId)
+                    if (!IsPointEqual(lnStartPt, lnEndPt))
                     {
                         var lineSegment = new DxfLine
                         {
-                            StartPtId = startPtId,
-                            EndPtId = endPtId
+                            StartPt = lnStartPt,
+                            EndPt = lnEndPt
                         };
 
                         if (!DxfLine.IsExist(allDxfLines, lineSegment))
                         {
-                            allDxfLines.Add(lineSegment);
+                            allDxfLines.Add(LineID, lineSegment);
+                            LineID++;
                         }
                     }
                 }
@@ -247,8 +498,8 @@ namespace dxf_to_surface_ver2.src.events_handler
                 // Read the POLYLINE Data
                 if (j < lines.Count && (lines[j] == "POLYLINE" || lines[j] == "LWPOLYLINE"))
                 {
-                    var polylinePoints = new List<DxfPoint>();
-                    var plnPt = new DxfPoint();
+                    List<Vector2> polylinePoints = new List<Vector2>();
+                    Vector2 plnPt = new Vector2(0);
                     bool firstPt = true;
 
                     j++; // Move to the next line
@@ -256,18 +507,17 @@ namespace dxf_to_surface_ver2.src.events_handler
                     {
                         if (lines[j] == " 10")
                         {
-                            plnPt.PtX = double.Parse(lines[j + 1], CultureInfo.InvariantCulture);
+                            plnPt.X = float.Parse(lines[j + 1], CultureInfo.InvariantCulture);
                         }
                         else if (lines[j] == " 20")
                         {
-                            plnPt.PtY = double.Parse(lines[j + 1], CultureInfo.InvariantCulture);
+                            plnPt.Y = float.Parse(lines[j + 1], CultureInfo.InvariantCulture);
 
                             if (!firstPt)
                             {
-                                if (DxfPoint.IsExist(polylinePoints, plnPt) == -1)
-                                {
-                                    polylinePoints.Add(plnPt);
-                                }
+
+                                polylinePoints.Add(plnPt);
+
                             }
                             else
                             {
@@ -281,27 +531,23 @@ namespace dxf_to_surface_ver2.src.events_handler
                     // Iterate through the polyline points and add segments
                     for (int i = 0; i < polylinePoints.Count - 1; i++)
                     {
-                        var lnStartPt = polylinePoints[i];
-                        var lnEndPt = polylinePoints[i + 1];
+                        Vector2 lnStartPt = polylinePoints[i];
+                        Vector2 lnEndPt = polylinePoints[i + 1];
 
-                        // Add start point
-                        int startPtId = GetOrAddPoint(allDxfPoints, lnStartPt);
-
-                        // Add end point
-                        int endPtId = GetOrAddPoint(allDxfPoints, lnEndPt);
 
                         // Add line
-                        if (startPtId != endPtId)
+                        if (!IsPointEqual(lnStartPt, lnEndPt))
                         {
                             var lineSegment = new DxfLine
                             {
-                                StartPtId = startPtId,
-                                EndPtId = endPtId
+                                StartPt = lnStartPt,
+                                EndPt = lnEndPt
                             };
 
                             if (!DxfLine.IsExist(allDxfLines, lineSegment))
                             {
-                                allDxfLines.Add(lineSegment);
+                                allDxfLines.Add(LineID, lineSegment);
+                                LineID++;
                             }
                         }
                     }
@@ -311,7 +557,7 @@ namespace dxf_to_surface_ver2.src.events_handler
                 // Read the CIRCLE Data
                 if (j < lines.Count && lines[j].Trim() == "CIRCLE")
                 {
-                    var centerPt = new DxfPoint();
+                    Vector2 centerPt = new Vector2(0);
                     double radius = 0.0;
 
                     j++; // move to the first group code line
@@ -321,18 +567,16 @@ namespace dxf_to_surface_ver2.src.events_handler
                         string code = lines[j].Trim();
                         string value = lines[j + 1].Trim();
 
-                        if (code == "10") centerPt.PtX = double.Parse(value, CultureInfo.InvariantCulture);
-                        else if (code == "20") centerPt.PtY = double.Parse(value, CultureInfo.InvariantCulture);
+                        if (code == "10") centerPt.X = float.Parse(value, CultureInfo.InvariantCulture);
+                        else if (code == "20") centerPt.Y = float.Parse(value, CultureInfo.InvariantCulture);
                         else if (code == "40") radius = double.Parse(value, CultureInfo.InvariantCulture);
 
                         j += 2;
                     }
 
-                    int centerPtId = GetOrAddPoint(allDxfPoints, centerPt);
-
-                    var circle = new DxfCircle
+                    DxfCircle circle = new DxfCircle
                     {
-                        CenterPtId = centerPtId,
+                        CenterPt = centerPt,
                         Radius = radius,
                         startAngle = 0.0,
                         endAngle = 2.0 * Math.PI,
@@ -340,13 +584,16 @@ namespace dxf_to_surface_ver2.src.events_handler
                     };
 
                     if (!DxfCircle.IsExist(allDxfCircles, circle))
-                        allDxfCircles.Add(circle);
+                    {
+                        allDxfCircles.Add(CircleID, circle);
+                        CircleID++;
+                    }
                 }
 
                 // Read the ARC Data
                 if (j < lines.Count && lines[j].Trim() == "ARC")
                 {
-                    var centerPt = new DxfPoint();
+                    Vector2 centerPt = new Vector2(0);
                     double radius = 0.0, startAng = 0.0, endAng = 0.0;
 
                     j++;
@@ -355,8 +602,8 @@ namespace dxf_to_surface_ver2.src.events_handler
                         string code = lines[j].Trim();
                         string value = lines[j + 1].Trim();
 
-                        if (code == "10") centerPt.PtX = double.Parse(value, CultureInfo.InvariantCulture);
-                        else if (code == "20") centerPt.PtY = double.Parse(value, CultureInfo.InvariantCulture);
+                        if (code == "10") centerPt.X = float.Parse(value, CultureInfo.InvariantCulture);
+                        else if (code == "20") centerPt.Y = float.Parse(value, CultureInfo.InvariantCulture);
                         else if (code == "40") radius = double.Parse(value, CultureInfo.InvariantCulture);
                         else if (code == "50") startAng = double.Parse(value, CultureInfo.InvariantCulture);
                         else if (code == "51") endAng = double.Parse(value, CultureInfo.InvariantCulture);
@@ -364,12 +611,10 @@ namespace dxf_to_surface_ver2.src.events_handler
                         j += 2;
                     }
 
-                    int centerPtId = GetOrAddPoint(allDxfPoints, centerPt);
-
                     // DXF circle angles are in degrees, convert to radians for internal representation
-                    var arc = new DxfCircle
+                    DxfCircle arc = new DxfCircle
                     {
-                        CenterPtId = centerPtId,
+                        CenterPt = centerPt,
                         Radius = radius,
                         startAngle = startAng * (Math.PI / 180.0),
                         endAngle = endAng * (Math.PI / 180.0),
@@ -377,14 +622,17 @@ namespace dxf_to_surface_ver2.src.events_handler
                     };
 
                     if (!DxfCircle.IsExist(allDxfCircles, arc))
-                        allDxfCircles.Add(arc);
+                    {
+                        allDxfCircles.Add(CircleID, arc);
+                        CircleID++;
+                    }
                 }
 
 
                 // Read the ELLIPSE data (covers both full ellipses and elliptical arcs)
                 if (j < lines.Count && lines[j].Trim() == "ELLIPSE")
                 {
-                    var centerPt = new DxfPoint();
+                    Vector2 centerPt = new Vector2(0);
                     double majorX = 0.0, majorY = 0.0;
                     double ratio = 1.0;
                     double startParam = 0.0;
@@ -398,8 +646,8 @@ namespace dxf_to_surface_ver2.src.events_handler
 
                         switch (code)
                         {
-                            case "10": centerPt.PtX = double.Parse(value, CultureInfo.InvariantCulture); break;
-                            case "20": centerPt.PtY = double.Parse(value, CultureInfo.InvariantCulture); break;
+                            case "10": centerPt.X = float.Parse(value, CultureInfo.InvariantCulture); break;
+                            case "20": centerPt.Y = float.Parse(value, CultureInfo.InvariantCulture); break;
                             case "11": majorX = double.Parse(value, CultureInfo.InvariantCulture); break;
                             case "21": majorY = double.Parse(value, CultureInfo.InvariantCulture); break;
                             case "40": ratio = double.Parse(value, CultureInfo.InvariantCulture); break;
@@ -421,11 +669,10 @@ namespace dxf_to_surface_ver2.src.events_handler
                     bool isFull = Math.Abs(sweep) < 1e-9
                                || Math.Abs(Math.Abs(sweep) - 2.0 * Math.PI) < 1e-6;
 
-                    int centerPtId = GetOrAddPoint(allDxfPoints, centerPt);
 
-                    var ellipse = new DxfEllipse
+                    DxfEllipse ellipse = new DxfEllipse
                     {
-                        CenterPtId = centerPtId,
+                        CenterPt = centerPt,
                         ellipseMajorAxis = majorLen,
                         ellipseMinorAxis = minorLen,
                         ellipseRotationAngle = rotation,
@@ -435,7 +682,10 @@ namespace dxf_to_surface_ver2.src.events_handler
                     };
 
                     if (!DxfEllipse.IsExist(allDxfEllipses, ellipse))
-                        allDxfEllipses.Add(ellipse);
+                    {
+                        allDxfEllipses.Add(EllipseID, ellipse);
+                        EllipseID++;
+                    }
                 }
 
 
@@ -478,7 +728,7 @@ namespace dxf_to_surface_ver2.src.events_handler
                         j += 2;
                     }
 
-                    var spline = new DxfSpline
+                    DxfSpline spline = new DxfSpline
                     {
                         degree = degree,
                         flags = flags,
@@ -490,131 +740,127 @@ namespace dxf_to_surface_ver2.src.events_handler
 
                     for (int i = 0; i < ctrlX.Count; i++)
                     {
-                        int id = GetOrAddPoint(allDxfPoints, new DxfPoint { PtX = ctrlX[i], PtY = ctrlY[i] });
-                        spline.controlPointIds.Add(id);
+                        spline.controlPoints.Add(new Vector2((float)ctrlX[i], (float)ctrlY[i]));
                         spline.weights.Add(i < weights.Count ? weights[i] : 1.0);
                     }
 
                     for (int i = 0; i < fitX.Count; i++)
                     {
-                        int id = GetOrAddPoint(allDxfPoints, new DxfPoint { PtX = fitX[i], PtY = fitY[i] });
-                        spline.fitPointIds.Add(id);
+                        spline.fitPoints.Add(new Vector2((float)fitX[i], (float)fitY[i]));
                     }
 
                     if (!DxfSpline.IsExist(allDxfSplines, spline))
-                        allDxfSplines.Add(spline);
+                    {
+                        allDxfSplines.Add(SplineID, spline);
+                        SplineID++;
+                    }
                 }
-
 
                 j++;
             }
 
+            List<Vector2> scalingPoints = new List<Vector2>();
 
-            //___________________________________________________________________________________
-
-            drawingData.line_data.clear_lines();
-
-            int lineID = 0;
-
-            // Add the lines to the lineMap
-            foreach (DxfLine line in allDxfLines)
+            foreach (DxfLine ln in allDxfLines.Values)
             {
-                DxfPoint startPt = allDxfPoints[line.StartPtId];
-                DxfPoint endPt = allDxfPoints[line.EndPtId];
-
-                Vector2 StartPoint = new Vector2((float)startPt.PtX, (float)startPt.PtY);
-                Vector2 EndPoint = new Vector2((float)endPt.PtX, (float)endPt.PtY);
-
-                drawingData.line_data.add_line(lineID, StartPoint, EndPoint);
-                lineID++;
+                scalingPoints.Add(ln.StartPt);
+                scalingPoints.Add(ln.EndPt);
             }
 
-            drawingData.line_data.getModelScalingPoints(ref nodePtsList);
-            // drawingData.line_data.UpdateBuffers();
 
-            //___________________________________________________________________________________
-
-            drawingData.circle_data.clear_circles();
-
-            int circleID = 0;
-
-            // Add the circles and arcs to the circleMap
-            foreach (DxfCircle circle in allDxfCircles)
+            foreach (DxfCircle circle in allDxfCircles.Values)
             {
-                DxfPoint centerPt = allDxfPoints[circle.CenterPtId];
-                Vector2 CenterPoint = new Vector2((float)centerPt.PtX, (float)centerPt.PtY);
+                circle.getCircleVertices(ref scalingPoints);
+            }
 
-                // add_circle(int circleID, Vector2 centerPt, double radius, double startAngle, double endAngle, int type)
-                drawingData.circle_data.add_circle(circleID, CenterPoint, circle.Radius, circle.startAngle, circle.endAngle, circle.type);
+
+            foreach (DxfEllipse ellipse in allDxfEllipses.Values)
+            {
+                ellipse.getEllipseVertices(ref scalingPoints);
+            }
+
+            foreach (DxfSpline spline in allDxfSplines.Values)
+            {
+                spline.getSplineVertices(ref scalingPoints);
+            }
+
+
+            Vector2 GeometryCenter = gvariables_static.FindGeometricCenter(scalingPoints);
+            Tuple<Vector2, Vector2> geom_extremes = gvariables_static.FindMinMaxXY(scalingPoints);
+
+
+            // Set the geometry bounds
+            Vector2 min_bounds = geom_extremes.Item1; // Minimum bound
+            Vector2 max_bounds = geom_extremes.Item2; // Maximum bound
+
+            Vector2 geom_bounds = max_bounds - min_bounds;
+
+            double max_dimension = Math.Max(geom_bounds.X, geom_bounds.Y);
+
+
+            // Scale the model to 100 x 100 units for intersection and splitting
+            double model_scale_factor = 100.0 / max_dimension;
+
+
+            // Perform Planar Graph Transformation of Geometry objects by Intersection and Splitting
+            IntersectionSplitting.Intersection_and_Splitting(ref allDxfLines, ref allDxfCircles, 
+                ref allDxfEllipses, ref allDxfSplines, GeometryCenter, model_scale_factor);
+
+
+            // Create PrimitiveDataStore objects from the transformed geometry
+            int GeomObjectID = 0; // Unique ID for each geometric object
+
+            foreach (DxfLine ln in allDxfLines.Values)
+            {
+                // Create a PrimitiveDataStore for the line segment
+                PrimitiveDataStore primitive = new PrimitiveDataStore(GeomObjectID, ln.StartPt, ln.EndPt);
                 
-                circleID++;
+                primitives.Add(primitive);
+                GeomObjectID++; 
             }
 
-            drawingData.circle_data.getModelScalingPoints(ref nodePtsList);
-            // drawingData.circle_data.UpdateBuffers();
-
-            //___________________________________________________________________________________
-
-            drawingData.ellipse_data.clear_ellipses();
-
-            int ellipseID = 0;
-
-            // Add the ellipses and elliptical arcs to the ellipseMap
-            foreach (DxfEllipse ellipse in allDxfEllipses)
+            foreach (DxfCircle circle in allDxfCircles.Values)
             {
-                DxfPoint centerPt = allDxfPoints[ellipse.CenterPtId];
-                Vector2 CenterPoint = new Vector2((float)centerPt.PtX, (float)centerPt.PtY);
+                // Create a PrimitiveDataStore for the circle or circular arc
+                ArcType type = circle.type == 0 ? ArcType.Full : ArcType.Arc;
 
-                drawingData.ellipse_data.add_ellipse(ellipseID, CenterPoint, ellipse.ellipseMajorAxis,
-                    ellipse.ellipseMinorAxis, ellipse.ellipseRotationAngle, ellipse.type,
-                    ellipse.startParameter, ellipse.endParameter);
-
-                ellipseID++;
+                PrimitiveDataStore primitive = new PrimitiveDataStore(GeomObjectID, 
+                    circle.CenterPt, circle.Radius,circle.startAngle,circle.endAngle, type); 
+                
+                primitives.Add(primitive);
+                GeomObjectID++;
             }
 
-            drawingData.ellipse_data.getModelScalingPoints(ref nodePtsList);
-            // drawingData.ellipse_data.UpdateBuffers();
-
-            //___________________________________________________________________________________
-
-            drawingData.spline_data.clear_splines();
-
-            int splineID = 0;
-
-            // Add the splines to the splineMap
-            foreach (DxfSpline spline in allDxfSplines)
+            foreach (DxfEllipse ellipse in allDxfEllipses.Values)
             {
-                List<Vector2> controlPoints = new List<Vector2>();
+                // Create a PrimitiveDataStore for the ellipse or elliptical arc
+                ArcType type = ellipse.type == 0 ? ArcType.Full : ArcType.Arc;
 
-                foreach (int ptId in spline.controlPointIds)
-                {
-                    DxfPoint pt = allDxfPoints[ptId];
-                    controlPoints.Add(new Vector2((float)pt.PtX, (float)pt.PtY));
-                }
+                PrimitiveDataStore primitive = new PrimitiveDataStore(GeomObjectID,
+                    ellipse.CenterPt, ellipse.ellipseMajorAxis, ellipse.ellipseMinorAxis,
+                    ellipse.ellipseRotationAngle, ellipse.startParameter, ellipse.endParameter, type);
 
-                List<Vector2> fitPoints = new List<Vector2>();
-
-                foreach (int ptId in spline.fitPointIds)
-                {
-                    DxfPoint pt = allDxfPoints[ptId];
-                    fitPoints.Add(new Vector2((float)pt.PtX, (float)pt.PtY));
-                }
-
-                drawingData.spline_data.add_spline(splineID, spline.degree, controlPoints, spline.weights, spline.knotVector, spline.isClosed,
-                    spline.isPeriodic, spline.isRational, fitPoints);
-
-                splineID++;
+                primitives.Add(primitive);
+                GeomObjectID++;
             }
 
-            drawingData.spline_data.getModelScalingPoints(ref nodePtsList);
-            // drawingData.spline_data.UpdateBuffers();
+            foreach (DxfSpline spline in allDxfSplines.Values)
+            {
+                // Create a PrimitiveDataStore for the spline
+                PrimitiveDataStore primitive = new PrimitiveDataStore(GeomObjectID, spline.degree, spline.controlPoints,
+                    spline.weights, spline.knotVector, spline.isClosed,
+                    spline.isPeriodic, spline.isRational, spline.fitPoints);
+             
+                primitives.Add(primitive);
+                 GeomObjectID++;
+            }
 
 
-            // // Create the regions
-            // drawingData.create_regions();
-
-
-            //___________________________________________________________________________________
+            if(primitives.Count == 0)
+            {
+                IsModelSet = false;
+                return;
+            }
 
             IsModelSet = true;
 
@@ -622,12 +868,7 @@ namespace dxf_to_surface_ver2.src.events_handler
 
 
 
-
-
-
-
-
-        public static void export_FDM_surface(string filePath, planargraph_store planargraph)
+        public static void export_FDM_surface(string filePath, PlanarGraphStore planargraph)
         {
             // Write the planargraph to a binary file using the serializer
             planargraph_serializer.export_FDM_surface(filePath, planargraph);
@@ -635,10 +876,10 @@ namespace dxf_to_surface_ver2.src.events_handler
         }
 
 
-        public static void import_FDM_surface(string filePath, ref planargraph_store planargraph)
+        public static PlanarGraphStore import_FDM_surface(string filePath)
         {
             // Read the planargraph from a binary file using the serializer
-            planargraph = planargraph_serializer.import_FDM_surface(filePath);
+            return planargraph_serializer.import_FDM_surface(filePath);
 
         }
 
