@@ -197,17 +197,17 @@ namespace dxf_to_surface_ver2.src.opentk_control.shader_compiler
 
             // Pre-computed MVP matrix on CPU for better performance
             uniform mat4 uMVP;           // Model-View-Projection matrix
-            uniform vec4 vertexColor;
-                                
+            uniform float vertexTransparency = 1.0f; // Transparency of the mesh
+                                    
             layout(location = 0) in vec2 aPosition;
-                    
+            layout(location = 1) in vec3 aColor; // Color attribute for each vertex        
 
             out vec4 vColor;
                     
             void main()
             {
                 gl_Position = uMVP * vec4(aPosition, 0.0, 1.0);
-                vColor = vertexColor;
+                vColor = vec4(aColor, vertexTransparency);
             }
 
 
@@ -237,7 +237,8 @@ namespace dxf_to_surface_ver2.src.opentk_control.shader_compiler
                 if (IsSelected > 0.5)
                 {
                     // Push toward white and make it more opaque
-                    col = mix(col, vec3(1.0), 0.35);
+                    vec3 selcolor = vec3(1.0, 0.6, 0.0); // Orange highlight for selected surfaces
+                    col = mix(selcolor, vec3(1.0), 0.35);
                     a   = min(1.0, a * 2.0);
                 }
 

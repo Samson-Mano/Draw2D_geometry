@@ -45,6 +45,7 @@ namespace dxf_to_surface_ver2.src.model_store.drawing_objects
 
         private Vector4 selectedNodeVertexColor = new Vector4(1.0f, 0.0f, 0.0f, 1.0f);
 
+        public HashSet<int> selectedNodeIds = new HashSet<int>();
 
 
         public DrawingPointListStore()
@@ -89,7 +90,7 @@ namespace dxf_to_surface_ver2.src.model_store.drawing_objects
                 PointId = pointId,
                 PointCoord = pointCoord
             };
-        
+
             PointList.Add(pointId, newPoint);
 
         }
@@ -128,7 +129,7 @@ namespace dxf_to_surface_ver2.src.model_store.drawing_objects
             _nodeVAO.Bind();
             _nodeIBO.Bind();
 
-            // _nodeShader.SetFloat("isSelected", 0.0f);
+            _nodeShader.SetFloat("isSelected", 0.0f);
 
             // Draw the nodes as quads (two triangles per node)
             GL.DrawElements(PrimitiveType.Triangles, _nodeIBO.BufferCount, DrawElementsType.UnsignedInt, 0);
@@ -136,6 +137,29 @@ namespace dxf_to_surface_ver2.src.model_store.drawing_objects
             _nodeShader.UnBind();
             _nodeVAO.UnBind();
             _nodeIBO.UnBind();
+
+            // Paint the selected points
+            PaintSelectedPoints();
+        }
+
+        private void PaintSelectedPoints()
+        {
+            if (selectedNodeIds.Count == 0)
+                return; 
+
+            // Bind the shader
+            _nodeShader.Bind();
+            _nodeVAO.Bind();
+            _selectednodeIBO.Bind();
+
+            _nodeShader.SetFloat("isSelected", 1.0f);
+
+            // Draw the selected nodes as quads (two triangles per node)
+            GL.DrawElements(PrimitiveType.Triangles, _selectednodeIBO.BufferCount, DrawElementsType.UnsignedInt, 0);
+
+            _nodeShader.UnBind();
+            _nodeVAO.UnBind();
+            _selectednodeIBO.UnBind();
         }
 
 
@@ -219,6 +243,53 @@ namespace dxf_to_surface_ver2.src.model_store.drawing_objects
         }
 
 
+        public void UpdateSelectedNodeBuffers()
+        {
+            // Set the buffer for index
+            List<int> selected_node_indices = new List<int>();
+            int t_id = 0;
+
+            foreach (int nodeId in PointList.Keys)
+            {
+                bool IsSelected = this.selectedNodeIds.Contains(nodeId);
+                get_selected_node_buffers(IsSelected, ref selected_node_indices, ref t_id);
+            }
+           
+            
+            // Update the index buffer for selected nodes
+            _selectednodeIBO.ClearIndexBuffer();
+            _selectednodeIBO.AppendIndexBuffer(selected_node_indices.ToArray());
+        }
+
+
+
+        private void get_selected_node_buffers(bool IsSelected, ref List<int> selected_node_indices, ref int t_id)
+        {
+            if (IsSelected == true)
+            {
+                for (int i = 1; i < CIRCLE_VERTEX_COUNT + 1; i++)
+                {
+                    // 6. Add the indices for the triangle (single triangle)
+                    int[] triIndices = new int[]
+                    {
+                        (t_id * 3) + 0, (t_id * 3) + 1, (t_id * 3) + 2 // Single triangle
+                    };
+
+                    selected_node_indices.AddRange(triIndices);
+
+                    t_id++;
+
+
+                }
+            }
+            else
+            {
+                t_id += CIRCLE_VERTEX_COUNT; // Skip the indices for unselected nodes
+            }
+
+
+
+        }
 
 
     }

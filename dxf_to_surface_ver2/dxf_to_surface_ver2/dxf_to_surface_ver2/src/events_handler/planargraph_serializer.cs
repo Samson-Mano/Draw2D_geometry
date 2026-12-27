@@ -17,30 +17,30 @@ namespace dxf_to_surface_ver2.src.events_handler
     {
 
         // Vector2 <-> two floats
-        public static void WriteVector2(this BinaryWriter w, Vector2 v)
+        public static void WriteVector2(this BinaryWriter w, OpenTK.Vector2 v)
         {
             w.Write(v.X);
             w.Write(v.Y);
         }
 
-        public static Vector2 ReadVector2(this BinaryReader r)
+        public static OpenTK.Vector2 ReadVector2(this BinaryReader r)
         {
             float x = r.ReadSingle();
             float y = r.ReadSingle();
-            return new Vector2(x, y);
+            return new OpenTK.Vector2(x, y);
         }
 
-        public static void WriteVector2List(this BinaryWriter w, List<Vector2> list)
+        public static void WriteVector2List(this BinaryWriter w, List<OpenTK.Vector2> list)
         {
             w.Write(list?.Count ?? 0);
             if (list != null)
                 foreach (var v in list) w.WriteVector2(v);
         }
 
-        public static List<Vector2> ReadVector2List(this BinaryReader r)
+        public static List<OpenTK.Vector2> ReadVector2List(this BinaryReader r)
         {
             int count = r.ReadInt32();
-            var list = new List<Vector2>(count);
+            var list = new List<OpenTK.Vector2>(count);
             for (int i = 0; i < count; i++) list.Add(r.ReadVector2());
             return list;
         }
@@ -324,7 +324,7 @@ namespace dxf_to_surface_ver2.src.events_handler
                     {
                         int key = br.ReadInt32();
                         int pointId = br.ReadInt32();
-                        Vector2 pt = br.ReadVector2();
+                        OpenTK.Vector2 pt = br.ReadVector2();
                         List<int> outgoingIds = br.ReadIntList();
 
                        NodeDataStore nd = new NodeDataStore(pointId, pt);
@@ -366,7 +366,7 @@ namespace dxf_to_surface_ver2.src.events_handler
                     }
 
                     // Read the Geometry Center and Model Scale
-                    Vector2 GeomCenter = br.ReadVector2();
+                    OpenTK.Vector2 GeomCenter = br.ReadVector2();
                     double GeomScale = br.ReadDouble();
 
                     // Create the PlanarGraphStore with the read data
@@ -420,8 +420,8 @@ namespace dxf_to_surface_ver2.src.events_handler
         private static void ReadLine(BinaryReader br, ref PrimitiveDataStore pdata)
         {
             int LineId = br.ReadInt32();
-            Vector2 LineStartPt = br.ReadVector2();
-            Vector2 LineEndPt = br.ReadVector2();
+            OpenTK.Vector2 LineStartPt = br.ReadVector2();
+            OpenTK.Vector2 LineEndPt = br.ReadVector2();
 
             pdata = new PrimitiveDataStore(LineId, LineStartPt, LineEndPt);
         }
@@ -429,7 +429,7 @@ namespace dxf_to_surface_ver2.src.events_handler
         private static void ReadCircle(BinaryReader br, ref PrimitiveDataStore pdata)
         {
             int CircleId = br.ReadInt32();
-            Vector2 CircleCenterPt = br.ReadVector2();
+            OpenTK.Vector2 CircleCenterPt = br.ReadVector2();
             double CircleRadius = br.ReadDouble();
             double StartAngle = br.ReadDouble();
             double EndAngle = br.ReadDouble();
@@ -444,7 +444,7 @@ namespace dxf_to_surface_ver2.src.events_handler
         private static void ReadEllipse(BinaryReader br, ref PrimitiveDataStore pdata)
         {
             int EllipseId = br.ReadInt32();
-            Vector2 EllipseCenterPt = br.ReadVector2();
+            OpenTK.Vector2 EllipseCenterPt = br.ReadVector2();
             double EllipseMajorRadius = br.ReadDouble();
             double EllipseMinorRadius = br.ReadDouble();
             double EllipseRotationAngle = br.ReadDouble();
@@ -463,13 +463,13 @@ namespace dxf_to_surface_ver2.src.events_handler
         {
             int SplineId = br.ReadInt32();
             int Degree = br.ReadInt32();
-            List<Vector2> ControlPoints = br.ReadVector2List();
+            List<OpenTK.Vector2> ControlPoints = br.ReadVector2List();
             List<double> Weights = br.ReadDoubleList();
             List<double> Knots = br.ReadDoubleList();
             bool IsClosed = br.ReadBoolean();
             bool IsPeriodic = br.ReadBoolean();
             bool IsRational = br.ReadBoolean();
-            List<Vector2> FitPoints = br.ReadVector2List();
+            List<OpenTK.Vector2> FitPoints = br.ReadVector2List();
 
             pdata = new PrimitiveDataStore(SplineId, Degree, ControlPoints, Weights, Knots,
                 IsClosed, IsPeriodic, IsRational, FitPoints);

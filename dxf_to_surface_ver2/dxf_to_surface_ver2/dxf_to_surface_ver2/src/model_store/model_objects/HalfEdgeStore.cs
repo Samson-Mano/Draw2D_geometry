@@ -92,17 +92,17 @@ namespace dxf_to_surface_ver2.src.model_store.model_objects
 
             foreach (HalfEdgeStore he in halfEdgeDatas.Values)
             {
-                if (he.HalfEdgeId == this.HalfEdgeId)
+                if (he.HalfEdgeId == this.HalfEdgeId || he.HalfEdgeId == this.TwinHalfEdgeId)
                 {
-                    // Skip self
+                    // Skip self and twin   
                     continue;
                 }
 
                 if (he.EndPtId == this.StartPtId)
                 {
                     // This half-edge start point is connected to the end point of another half-edge
-                    Vector2 StartPoint = primitiveDatas[he.EdgePrimitiveId].PointAt(0.0, this.IsReversed);
-                    Vector2 TangentAt = primitiveDatas[he.EdgePrimitiveId].TangentAt(0.001, this.IsReversed);
+                    Vector2 StartPoint = primitiveDatas[this.EdgePrimitiveId].PointAt(0.0, this.IsReversed);
+                    Vector2 TangentAt = primitiveDatas[this.EdgePrimitiveId].TangentAt(0.001, this.IsReversed);
 
                     Vector2 heTangentAt = primitiveDatas[he.EdgePrimitiveId].TangentAt(0.999, he.IsReversed);
 
@@ -123,8 +123,8 @@ namespace dxf_to_surface_ver2.src.model_store.model_objects
                 if (he.StartPtId == this.EndPtId)
                 {
                     // This half-edge end point is connected to the start point of another half-edge
-                    Vector2 EndPoint = primitiveDatas[he.EdgePrimitiveId].PointAt(1.0, this.IsReversed);
-                    Vector2 TangentAt = primitiveDatas[he.EdgePrimitiveId].TangentAt(0.999, this.IsReversed);
+                    Vector2 EndPoint = primitiveDatas[this.EdgePrimitiveId].PointAt(1.0, this.IsReversed);
+                    Vector2 TangentAt = primitiveDatas[this.EdgePrimitiveId].TangentAt(0.999, this.IsReversed);
 
                     Vector2 heTangentAt = primitiveDatas[he.EdgePrimitiveId].TangentAt(0.001, he.IsReversed);
 
@@ -144,11 +144,35 @@ namespace dxf_to_surface_ver2.src.model_store.model_objects
 
 
             // Step 3: Set the next and previous half-edges based on the sorted angles
-            int start_w_edge_id = start_connected_edge_id.Values.First();
-            int start_ccw_edge_id = start_connected_edge_id.Values.Last();
+            int start_w_edge_id = -1; // start_connected_edge_id.Values.First();
+            int start_ccw_edge_id = -1; // start_connected_edge_id.Values.Last();
 
-            int end_w_edge_id = end_connected_edge_id.Values.First();
-            int end_ccw_edge_id = end_connected_edge_id.Values.Last();
+            if(start_connected_edge_id.Count != 0)
+            {
+
+                start_w_edge_id = start_connected_edge_id.Values.First();
+                start_ccw_edge_id = start_connected_edge_id.Values.Last();
+            }
+            else
+            {
+                start_w_edge_id = this.TwinHalfEdgeId;
+                start_ccw_edge_id = this.TwinHalfEdgeId;
+            }
+
+            int end_w_edge_id = -1; // end_connected_edge_id.Values.First();
+            int end_ccw_edge_id = -1; // end_connected_edge_id.Values.Last();
+
+            if (end_connected_edge_id.Count != 0)
+            {
+                end_w_edge_id = end_connected_edge_id.Values.First();
+                end_ccw_edge_id = end_connected_edge_id.Values.Last();
+            }
+            else
+            { 
+                end_w_edge_id = this.TwinHalfEdgeId;
+                end_ccw_edge_id = this.TwinHalfEdgeId;
+            }
+
 
             // Set the next and previous half-edges Id for this half-edge
 

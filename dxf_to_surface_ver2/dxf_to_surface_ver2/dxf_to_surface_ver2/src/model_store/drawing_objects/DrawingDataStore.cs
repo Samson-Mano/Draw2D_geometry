@@ -27,7 +27,7 @@ namespace dxf_to_surface_ver2.src.model_store.drawing_objects
         Dictionary<int, List<Vector2>> edgePointsDict = new Dictionary<int, List<Vector2>>();
 
 
-        public HashSet<int> selectedNodeIds = new HashSet<int>();
+       //  public HashSet<int> selectedNodeIds = new HashSet<int>();
 
         public HashSet<int> selectedEdgeIds = new HashSet<int>();
 
@@ -224,7 +224,8 @@ namespace dxf_to_surface_ver2.src.model_store.drawing_objects
                     HalfEdgeStore he = planarGraph.HalfEdgeDatas[halfEdgeId];
                     // PrimitiveDataStore pData = planarGraph.PrimitiveDatas[he.EdgePrimitiveId];
 
-                    List<Vector2> edgePoints = edgePointsDict[he.EdgePrimitiveId];
+                    // Create a copy of the edge points to avoid modifying the original list
+                    List<Vector2> edgePoints = new List<Vector2>(edgePointsDict[he.EdgePrimitiveId]);
 
                     if (he.IsReversed)
                     {
@@ -250,22 +251,23 @@ namespace dxf_to_surface_ver2.src.model_store.drawing_objects
                         HalfEdgeStore he = planarGraph.HalfEdgeDatas[halfEdgeId];
                         // PrimitiveDataStore pData = planarGraph.PrimitiveDatas[he.EdgePrimitiveId];
 
-                        List<Vector2> edgePoints = edgePointsDict[he.EdgePrimitiveId];
-                        
+                        // Create a copy of the edge points to avoid modifying the original list
+                        List<Vector2> edgePoints = new List<Vector2>(edgePointsDict[he.EdgePrimitiveId]);
+
                         if (he.IsReversed)
                         {
                             edgePoints.Reverse();
                         }
-                        
+
                         // Remove the first point to avoid duplication with the previous edge's last point 
                         edgePoints.RemoveAt(0);
-                        
+
                         // Add the edge points to the inner boundary vertices
                         innerBoundaryVertices.AddRange(edgePoints);
                     }
                     innerBoundaryVerticesList.Add(innerBoundaryVertices);
                 }
-                
+
                 SurfaceData.AddSurface(regionId, outerBoundaryVertices, innerBoundaryVerticesList);
             }
 
@@ -304,18 +306,101 @@ namespace dxf_to_surface_ver2.src.model_store.drawing_objects
             SurfaceData.update_openTK_uniforms(graphic_events_control);
         }
 
+        public void SelectNodes(Vector2 o_pt, Vector2 c_pt, bool isRightButton, drawing_events graphic_events_control)
+        {
+            // Perform the Node selection
+            // Select the nodes for load or constraint update
+            List<int> selected_node_ids = new List<int>();
 
+            // Pre-compute MVP matrix
+            Matrix4 mvp = graphic_events_control.projectionMatrix *
+                          graphic_events_control.viewMatrix *
+                          graphic_events_control.modelMatrix;
+
+
+            Matrix4 invMVP = Matrix4.Invert(mvp);
+
+            // Transform rectangle corners from screen space to model space
+            Vector2 modelCorner1 = TransformToModelSpace(o_pt, invMVP);
+            Vector2 modelCorner2 = TransformToModelSpace(c_pt, invMVP);
+
+            bool IsSelectionChanged = false;
+
+            foreach (KeyValuePair<int, DrawingPointStore> pt in PointData.PointList)
+            {
+                
+                // Check if the node is within the selection rectangle or selection circle
+                bool IsPointSelected = gvariables_static.isPointSelected(modelCorner1, modelCorner2, pt.Value.PointCoord);
+
+                if (IsPointSelected)
+                {
+                    selected_node_ids.Add(pt.Key);
+                }
+            }
+
+
+            if (isRightButton == false)
+            {
+                // Add to the selected node list
+                int initialCount = this.PointData.selectedNodeIds.Count;
+                this.PointData.selectedNodeIds.UnionWith(selected_node_ids);
+                IsSelectionChanged = this.PointData.selectedNodeIds.Count != initialCount;
+            }
+            else
+            {
+                // Remove from the selected node list
+                int initialCount = this.PointData.selectedNodeIds.Count;
+                this.PointData.selectedNodeIds.ExceptWith(selected_node_ids);
+                IsSelectionChanged = this.PointData.selectedNodeIds.Count != initialCount;
+            }
+
+            if(IsSelectionChanged)
+            {
+                // Update the Selected Node Buffers for rendering
+                this.PointData.UpdateSelectedNodeBuffers();
+            }
+
+
+        }
+
+
+        public void SelectEdges(Vector2 o_pt, Vector2 c_pt, bool isRightButton, drawing_events graphic_events_control)
+        {
+            // Perform the Edge selection
+            // Select the edges for load or constraint update
+            List<int> selected_edge_ids = new List<int>();
+
+            // Pre-compute MVP matrix
+            Matrix4 mvp = graphic_events_control.projectionMatrix *
+                          graphic_events_control.viewMatrix *
+                          graphic_events_control.modelMatrix;
+
+
+            Matrix4 invMVP = Matrix4.Invert(mvp);
+
+            // Transform rectangle corners from screen space to model space
+            Vector2 modelCorner1 = TransformToModelSpace(o_pt, invMVP);
+            Vector2 modelCorner2 = TransformToModelSpace(c_pt, invMVP);
+
+
+           // EdgeData.SelectEdges(o_pt, c_pt, isRightButton);
+        }
 
 
         public void ClearSelectedNodes()
         {
+            // Clear the selected node IDs
+            this.PointData.selectedNodeIds.Clear();
+            this.PointData.UpdateSelectedNodeBuffers();
 
         }
+
 
         public void ClearSelectedEdges()
         {
 
         }
+
 
         public void AddSelectedSurface(List<int> surfaceIds)
         {
@@ -326,6 +411,28 @@ namespace dxf_to_surface_ver2.src.model_store.drawing_objects
         {
             selectedSurfaceIds.Clear();
         }
+
+
+
+        // Helper method to transform screen point to model space
+        private Vector2 TransformToModelSpace(Vector2 screenPoint, Matrix4 invMVP)
+        {
+            // Convert to homogeneous coordinates
+            Vector4 clipPoint = new Vector4(screenPoint.X, screenPoint.Y, 0.0f, 1.0f);
+
+            // Transform to model space
+            Vector4 modelPoint = invMVP * clipPoint;
+
+            // Perspective division (if using perspective projection)
+            if (Math.Abs(modelPoint.W) > float.Epsilon)
+            {
+                modelPoint.X /= modelPoint.W;
+                modelPoint.Y /= modelPoint.W;
+            }
+
+            return new Vector2(modelPoint.X, modelPoint.Y);
+        }
+
 
 
     }

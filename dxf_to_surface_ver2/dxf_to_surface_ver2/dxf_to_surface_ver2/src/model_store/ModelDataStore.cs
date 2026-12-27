@@ -139,6 +139,21 @@ namespace dxf_to_surface_ver2.src.model_store
             // Paint the drawing data
             DrawingData.PaintDrawing();
 
+            if(isEdgeConstraintUpdateInProgress == true || isNodeConstraintUpdateInProgress == true)
+            {
+                // Selection of nodes or edges in progress, so facilitate the selection rectangle or circle drawing
+                if (gvariables_static.is_RectangleSelection == true)
+                {
+                    // Paint the selection rectangle
+                    selection_rectangle.draw_selection_rectangle();
+                }
+                else
+                {
+                    // Paint the selection circle
+                    selection_circle.draw_selection_circle();
+                }
+            }
+
 
         }
 
@@ -158,6 +173,22 @@ namespace dxf_to_surface_ver2.src.model_store
         {
             if (!IsModelSet) 
                 return;
+
+            // Perform the Edge selection
+            if (isEdgeConstraintUpdateInProgress == true)
+            {
+                // Select edges within the selection rectangle or circle
+                DrawingData.SelectEdges(o_pt, c_pt, isRightButton, graphic_events_control);
+            }
+
+            // Perform the Node selection
+            if (isNodeConstraintUpdateInProgress == true)
+            {
+                // Select nodes within the selection rectangle or circle
+                DrawingData.SelectNodes(o_pt, c_pt, isRightButton, graphic_events_control);
+            }
+
+
 
         }
 

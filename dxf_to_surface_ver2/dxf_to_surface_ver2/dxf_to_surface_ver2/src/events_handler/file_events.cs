@@ -795,7 +795,7 @@ namespace dxf_to_surface_ver2.src.events_handler
 
             Vector2 geom_bounds = max_bounds - min_bounds;
 
-            double max_dimension = Math.Max(geom_bounds.X, geom_bounds.Y);
+            double max_dimension = geom_bounds.Length; // Math.Max(geom_bounds.X, geom_bounds.Y);
 
 
             // Scale the model to 100 x 100 units for intersection and splitting

@@ -141,6 +141,10 @@ namespace dxf_to_surface_ver2.src.model_store.model_objects
             }
 
 
+            // string debugstr = HalfEdgeDatas.Select(kvp => $"HalfEdgeId: {kvp.Key}, StartNodeId: {kvp.Value.StartPtId}, EndNodeId: {kvp.Value.EndPtId}").Aggregate((a, b) => a + "\n" + b);
+
+            // string debugstr1 = HalfEdgeDatas.Select(kvp => $"HalfEdgeId: {kvp.Key}, Next ID: {kvp.Value.NextHalfEdgeId}, Prev ID: {kvp.Value.PrevHalfEdgeId}").Aggregate((a, b) => a + "\n" + b);
+
             // Create regions from half-edges for full circles and ellipses (type=0) that have no start/end points
             // and splines that are closed (start/end points coincide)
             AddClosedPrimitiveLoop();
@@ -167,7 +171,7 @@ namespace dxf_to_surface_ver2.src.model_store.model_objects
 
         private int CreateorGetNodeData(Vector2 newPt)
         {
-            Vector2 scalednewPt = (newPt - GeomCenter) * (float)ModelScale;
+            Vector2 scalednewPt = (newPt - GeomCenter) * (float)(100 / ModelScale);
             var (bx, by) = Bucket(scalednewPt);
 
             for (int dx = -1; dx <= 1; dx++)
@@ -176,7 +180,7 @@ namespace dxf_to_surface_ver2.src.model_store.model_objects
                     if (!_grid.TryGetValue((bx + dx, by + dy), out var bucket)) continue;
                     foreach (int id in bucket)
                     {
-                        Vector2 scaledexistingPt = (NodeDatas[id].NodePoint - GeomCenter) * (float)ModelScale;
+                        Vector2 scaledexistingPt = (NodeDatas[id].NodePoint - GeomCenter) * (float)(100 / ModelScale);
 
                         if (Vector2.Distance(scaledexistingPt, scalednewPt) < PT_TOL)
                             return id;
@@ -346,7 +350,7 @@ namespace dxf_to_surface_ver2.src.model_store.model_objects
             }
 
 
-            /*
+           /*
             // Step 2: Remove the open half-edges from the working list.
             bool isOpenHEFound = false;
 

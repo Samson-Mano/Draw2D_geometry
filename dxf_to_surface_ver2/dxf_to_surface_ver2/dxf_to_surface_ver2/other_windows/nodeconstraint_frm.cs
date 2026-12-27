@@ -59,7 +59,7 @@ namespace dxf_to_surface_ver2.other_windows
             // Refresh the DataGridView with the selected node data
             dataGridView_nodedata.Rows.Clear();
 
-            foreach (int nodeID in ModelData.DrawingData.selectedNodeIds)
+            foreach (int nodeID in ModelData.DrawingData.PointData.selectedNodeIds)
             {
                 Vector2 nodeData = ModelData.PlanarGraph.NodeDatas[nodeID].NodePoint;
 
