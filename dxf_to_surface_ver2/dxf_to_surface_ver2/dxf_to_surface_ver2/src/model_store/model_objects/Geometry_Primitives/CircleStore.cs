@@ -20,17 +20,17 @@ namespace dxf_to_surface_ver2.src.model_store.model_objects.Geometry_Primitives
         // For a full circle, startAngle = 0 and endAngle = 2π.
         public double StartAngle { get; private set; }// radians, CCW from +X, [0, 2π)
         public double EndAngle { get; private set; } // radians, CCW from +X, [0, 2π)
-        public ArcType Type { get; private set; } // 0 for circle, 1 for circular arc
+        public ArcType CurveType { get; private set; } // 0 for circle, 1 for circular arc
 
 
-        public CircleStore(int circleId, Vector2 centerPt, double radius, double startAngle, double endAngle, ArcType type)
+        public CircleStore(int circleId, Vector2 centerPt, double radius, double startAngle, double endAngle, ArcType curveType)
         {
             CircleId = circleId;
             CircleCenterPt = centerPt;
             CircleRadius = radius;
             StartAngle = startAngle;
             EndAngle = endAngle;
-            Type = type;
+            CurveType = curveType;
         }
 
 

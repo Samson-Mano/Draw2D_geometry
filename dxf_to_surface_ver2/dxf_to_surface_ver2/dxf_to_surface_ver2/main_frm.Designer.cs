@@ -1,4 +1,4 @@
-﻿namespace dxf_to_surface
+﻿namespace dxf_to_surface_ver2
 {
     partial class main_frm
     {

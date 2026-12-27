@@ -36,7 +36,7 @@ namespace dxf_to_surface_ver2.src.model_store
         // Update of drawing properties
         public bool isNodeConstraintUpdateInProgress = false;
         public bool isEdgeConstraintUpdateInProgress = false;
-        // public bool isSurfaceConstraintUpdateInProgress = false;
+        public bool isSurfaceConstraintUpdateInProgress = false;
 
         public bool IsModelSet = false;
 
@@ -56,16 +56,25 @@ namespace dxf_to_surface_ver2.src.model_store
 
         }
 
+
+        public void InitializeModelGeom()
+        {
+            // Initialize the selection rectangle and circle
+            selection_rectangle = new selectrectangle_store();
+            selection_circle = new selectcircle_store();
+        }
+
+
         public void ImportFile(string filePath, int fileType)
         {
             if(fileType == 0)
             {
                 // Import DXF file
                 List<PrimitiveDataStore> primitives = new List<PrimitiveDataStore>();
-                List<Vector2> nodePtsList = new List<Vector2>();
-                bool IsModelSet = false;
+                List<Vector2> scalingPoints = new List<Vector2>();
+                this.IsModelSet = false;
 
-                file_events.import_DXF_file(filePath, ref primitives, ref nodePtsList, ref IsModelSet);
+                file_events.import_DXF_file(filePath, ref primitives, ref scalingPoints, ref IsModelSet);
 
                 if (IsModelSet == false)
                 {
@@ -76,8 +85,8 @@ namespace dxf_to_surface_ver2.src.model_store
                 }
 
                 // Set the mesh boundaries
-                Vector2 geometry_center = gvariables_static.FindGeometricCenter(nodePtsList);
-                Tuple<Vector2, Vector2> geom_extremes = gvariables_static.FindMinMaxXY(nodePtsList);
+                Vector2 geometry_center = gvariables_static.FindGeometricCenter(scalingPoints);
+                Tuple<Vector2, Vector2> geom_extremes = gvariables_static.FindMinMaxXY(scalingPoints);
 
 
                 // Set the geometry bounds
@@ -94,8 +103,10 @@ namespace dxf_to_surface_ver2.src.model_store
                 // Main Initialization of the PlanarGraphStore with the imported primitives
                 //___________________________________________________________________________________________________
                 PlanarGraph = new PlanarGraphStore(primitives, geometry_center, geom_scale);
-                
-                
+
+                // Set the drawing data store
+                DrawingData = new DrawingDataStore(PlanarGraph);
+
                 IsModelSet = true;
 
             }
@@ -119,12 +130,26 @@ namespace dxf_to_surface_ver2.src.model_store
         }
 
 
+        public void PaintModel()
+        {
+            if (!IsModelSet)
+                return;
+
+
+            // Paint the drawing data
+            DrawingData.PaintDrawing();
+
+
+        }
+
 
         public void update_openTK_uniforms()
         {
             if (!IsModelSet)
                 return;
 
+            // Update the OpenTK uniforms for the drawing data
+            DrawingData.update_openTK_uniforms(graphic_events_control);
 
         }
 

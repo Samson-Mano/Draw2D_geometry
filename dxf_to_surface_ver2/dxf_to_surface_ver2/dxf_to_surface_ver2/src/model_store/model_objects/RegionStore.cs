@@ -8,12 +8,12 @@ namespace dxf_to_surface_ver2.src.model_store.model_objects
 {
     public class RegionStore
     {
-        public int RegionId { get; set; } = -1;  // unique identifier for the region
+        public int RegionId { get; private set; } = -1;  // unique identifier for the region
 
 
         // Boundary: ordered CCW outer ring, and zero or more CW inner rings (holes)
         // CCW rings of HalfEdgeIds are outer boundaries, CW rings of HalfEdgeIds are holes.
-        public List<int> OuterRingHalfEdgeIds { get; set; } = new List<int>();
+        public List<int> OuterRingHalfEdgeIds { get; private set; } = new List<int>();
 
         // CW rings of HalfEdgeIds are holes (inner boundaries).
         public List<List<int>> InnerRingHalfEdgeIds { get; set; } = new List<List<int>>();
@@ -23,15 +23,21 @@ namespace dxf_to_surface_ver2.src.model_store.model_objects
 
         public List<int> ChildRegionIds { get; set; } = new List<int>();  // list of child region IDs (holes)
 
-        public RegionStore()
+        public RegionStore(int regionId, List<int> outerRingHalfEdgeIds)
         {
             // Initialize properties with default values
-            RegionId = -1;
-            OuterRingHalfEdgeIds = new List<int>();
+            RegionId = regionId;
+            OuterRingHalfEdgeIds = outerRingHalfEdgeIds;
+
+            // Initialize InnerRingHalfEdgeIds, ParentRegionId and ChildRegionIds as an empty list
             InnerRingHalfEdgeIds = new List<List<int>>();
             ParentRegionId = -1;
             ChildRegionIds = new List<int>();
         }
+
+
+
+
 
 
     }

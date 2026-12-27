@@ -24,7 +24,7 @@ namespace dxf_to_surface_ver2.src.model_store.model_objects.Geometry_Primitives
 
         public double EndAngle { get; private set; } // radians, CCW from +X, [0, 2π)
 
-        public ArcType Type { get; private set; } // 0 for ellipse, 1 for Elliptical arc
+        public ArcType CurveType { get; private set; } // 0 for ellipse, 1 for Elliptical arc
 
 
         //_____________________________________________________________________________________
@@ -34,7 +34,7 @@ namespace dxf_to_surface_ver2.src.model_store.model_objects.Geometry_Primitives
 
 
         public EllipseStore(int ellipseId, Vector2 centerPt, double majorRadius, double minorRadius,
-            double rotationAngle, double startAngle, double endAngle, ArcType type)
+            double rotationAngle, double startAngle, double endAngle, ArcType curveType)
         {
             EllipseId = ellipseId;
             EllipseCenterPt = centerPt;
@@ -43,7 +43,7 @@ namespace dxf_to_surface_ver2.src.model_store.model_objects.Geometry_Primitives
             EllipseRotationAngle = rotationAngle;
             StartAngle = startAngle;
             EndAngle = endAngle;
-            Type = type;
+            CurveType = curveType;
 
             // Build the Arc-length table for the ellipse or elliptical arc
             BuildArcLengthTable();

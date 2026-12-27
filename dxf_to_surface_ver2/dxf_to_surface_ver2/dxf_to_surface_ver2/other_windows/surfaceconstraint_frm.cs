@@ -1,11 +1,12 @@
 ﻿using dxf_to_surface_ver2.src.global_variables;
 using dxf_to_surface_ver2.src.model_store;
-// using dxf_to_surface_ver2.src.model_store.drawing_objects;
+using dxf_to_surface_ver2.src.model_store.model_objects;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -60,20 +61,21 @@ namespace dxf_to_surface_ver2.other_windows
             // Surface ID, Node Pt IDs, Outer Half edge IDs, Nested Surface IDs, Nested Half edge IDs, Surface Area
             dataGridView_surfacedata.Rows.Clear();
 
-            Dictionary<int, region_store> regionDict = model_data.drawing_data.planargraph.Regions;
-            Dictionary<int, halfedge_store> halfEdgeDict = model_data.drawing_data.planargraph.HalfEdges;
+            IReadOnlyDictionary<int, RegionStore> regionDict = ModelData.PlanarGraph.RegionDatas;
+            IReadOnlyDictionary<int, HalfEdgeStore> halfEdgeDict = ModelData.PlanarGraph.HalfEdgeDatas;
+            IReadOnlyDictionary<int, PrimitiveDataStore> primitiveDict = ModelData.PlanarGraph.PrimitiveDatas;
 
-            foreach (region_store surface in regionDict.Values)
+            foreach (RegionStore surface in regionDict.Values)
             {
                 int surfaceId = surface.RegionId;
 
                 // Get the Node Pt IDs for the surface
                 List<int> nodePtIds = new List<int>();
                 List<int> halfEdgeIds = new List<int>();
-                foreach (int halfEdgeId in surface.OuterRingIds)
+                foreach (int halfEdgeId in surface.OuterRingHalfEdgeIds)
                 {
-                    halfedge_store halfEdge = halfEdgeDict[halfEdgeId];
-                    nodePtIds.Add(halfEdge.startPtId);
+                    HalfEdgeStore halfEdge = halfEdgeDict[halfEdgeId];
+                    nodePtIds.Add(halfEdge.StartPtId);
                     halfEdgeIds.Add(halfEdge.HalfEdgeId);
                 }
 
@@ -81,13 +83,14 @@ namespace dxf_to_surface_ver2.other_windows
 
                 if(nodePtIds.Count == 1 & nodePtIds[0] == -1)
                 {
-                    halfedge_store he = halfEdgeDict[surface.OuterRingIds[0]];
+                    HalfEdgeStore he = halfEdgeDict[surface.OuterRingHalfEdgeIds[0]];
+                    PrimitiveDataStore pData = primitiveDict[he.EdgePrimitiveId];
 
-                    if (he.Kind == PrimitiveKind.Circle)
+                    if (pData.PKind == PrimitiveKind.Circle)
                     {
                         nodePtIdsStr = "Circle";
                     }
-                    else if (he.Kind == PrimitiveKind.Ellipse)
+                    else if (pData.PKind == PrimitiveKind.Ellipse)
                     {
                         nodePtIdsStr = "Ellipse";
                     }
@@ -99,13 +102,13 @@ namespace dxf_to_surface_ver2.other_windows
                 List<List<int>> nestedHalfEdgeIds = new List<List<int>>();
 
 
-                foreach (int childId in surface.ChildrenRegionIds)
+                foreach (int childId in surface.ChildRegionIds)
                 {
-                    if (regionDict.TryGetValue(childId, out region_store childSurface))
+                    if (regionDict.TryGetValue(childId, out RegionStore childSurface))
                     {
                         nestedSurfaceIds.Add(childSurface.RegionId);
                         List<int> childHalfEdgeIds = new List<int>();
-                        foreach (int childHalfEdgeId in childSurface.OuterRingIds)
+                        foreach (int childHalfEdgeId in childSurface.OuterRingHalfEdgeIds)
                         {
                             childHalfEdgeIds.Add(childHalfEdgeId);
                         }
@@ -126,7 +129,7 @@ namespace dxf_to_surface_ver2.other_windows
                 //    nestedHalfEdgeIds.Add(childHalfEdgeIds);
                 //}
 
-                double surfaceArea = surface.SignedAreaOfRegion(regionDict, halfEdgeDict);
+                double surfaceArea = ModelData.PlanarGraph.GetRegionArea(surface.RegionId);
 
                 // Write the data to the DataGridView
                 dataGridView_surfacedata.Rows.Add(surfaceId,
@@ -146,7 +149,7 @@ namespace dxf_to_surface_ver2.other_windows
         private void surfaceconstraint_frm_FormClosing(object sender, FormClosingEventArgs e)
         {
             // model_data.isSurfaceConstraintUpdateInProgress = false;
-            model_data.drawing_data.add_selected_surface(new List<int>()); // Clear the selected surfaces
+            ModelData.DrawingData.ClearSelectedSurfaces(); // Clear the selected surfaces
 
             // Call the main form
             if (this.Owner is main_frm mainForm)
@@ -170,7 +173,7 @@ namespace dxf_to_surface_ver2.other_windows
             }
 
             // Update the selected surfaces in the model data
-            model_data.drawing_data.add_selected_surface(selectedSurfaceIds);
+            ModelData.DrawingData.AddSelectedSurface(selectedSurfaceIds);
 
             // Call the main form
             if (this.Owner is main_frm mainForm)

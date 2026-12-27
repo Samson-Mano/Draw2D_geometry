@@ -1,11 +1,14 @@
 ﻿using dxf_to_surface_ver2.src.events_handler;
+using dxf_to_surface_ver2.src.global_variables;
 using dxf_to_surface_ver2.src.model_store.model_objects;
 using OpenTK;
 using System;
+using System.CodeDom;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using System.Xml.Linq;
 
 namespace dxf_to_surface_ver2.src.model_store.drawing_objects
 {
@@ -14,12 +17,21 @@ namespace dxf_to_surface_ver2.src.model_store.drawing_objects
         public DrawingPointListStore PointData { get; set; } = new DrawingPointListStore();
 
         public DrawingEdgeListStore EdgeData { get; set; } = new DrawingEdgeListStore();
-    
+
         public DrawingSurfaceListStore SurfaceData { get; set; } = new DrawingSurfaceListStore();
+
+        public DrawingLabelListStore LabelData { get; set; } = new DrawingLabelListStore();
 
 
         // Edge points dictionary to store the points for each edge (keyed by edge ID)
         Dictionary<int, List<Vector2>> edgePointsDict = new Dictionary<int, List<Vector2>>();
+
+
+        public HashSet<int> selectedNodeIds = new HashSet<int>();
+
+        public HashSet<int> selectedEdgeIds = new HashSet<int>();
+
+        public HashSet<int> selectedSurfaceIds = new HashSet<int>();
 
 
         public DrawingDataStore(PlanarGraphStore planarGraph)
@@ -28,15 +40,26 @@ namespace dxf_to_surface_ver2.src.model_store.drawing_objects
             PointData = new DrawingPointListStore();
             EdgeData = new DrawingEdgeListStore();
             SurfaceData = new DrawingSurfaceListStore();
+            LabelData = new DrawingLabelListStore();
 
             //____________________________________________________________________________________
             // Create the drawing data from the planar graph
+            string labelText = "";
+            Vector2 labelPosition = new Vector2(0.0f, 0.0f);
+            Vector3 labelColor = new Vector3(1.0f, 1.0f, 1.0f);
 
             // 1. Create points from nodes
             foreach (NodeDataStore node in planarGraph.NodeDatas.Values)
             {
                 PointData.AddPoint(node.NodeId, node.NodePoint);
-                
+
+                //_____________________________________________________________________________________
+                // Add node labels
+                labelText = node.NodeId.ToString();
+                labelPosition = node.NodePoint;
+                labelColor = gvariables_static.ColorUtils.get_PtColor();
+
+                LabelData.AddDrawingLabel(labelText, labelPosition, labelColor);
             }
 
 
@@ -56,17 +79,25 @@ namespace dxf_to_surface_ver2.src.model_store.drawing_objects
                     edgePointsDict.Add(pData.PId, edgePoints);
 
                     EdgeData.AddEdge(pData.PId, edgePoints);
+
+                    //_____________________________________________________________________________________
+                    // Add line labels
+                    labelText = "LineID:" + pData.PId.ToString();
+                    labelPosition = (pData.LineData.LineStartPt + pData.LineData.LineEndPt) * 0.5f;
+                    labelColor = gvariables_static.ColorUtils.get_LineColor();
+
+                    LabelData.AddDrawingLabel(labelText, labelPosition, labelColor);
                 }
                 else if (pData.PKind == PrimitiveKind.Circle)
                 {
                     int SegmentCount = 0;
-                    if (pData.CircleData.Type == ArcType.Full)
+                    if (pData.CircleData.CurveType == ArcType.Full)
                     {
                         // Full circle case
                         SegmentCount = PrimitiveUtils.TessalateCircularArc(pData.CircleData.CircleRadius, 2.0 * Math.PI);
 
                     }
-                    else if(pData.CircleData.Type == ArcType.Arc)
+                    else if (pData.CircleData.CurveType == ArcType.Arc)
                     {
                         // Circular arc case
                         double sweepAngle = PrimitiveUtils.CCWSweep(pData.CircleData.StartAngle, pData.CircleData.EndAngle);
@@ -74,7 +105,7 @@ namespace dxf_to_surface_ver2.src.model_store.drawing_objects
 
                     }
 
-                    double param_t_interval = 1.0 / SegmentCount;
+                    double param_t_interval = 1.0 / (SegmentCount - 1);
 
                     for (int i = 0; i < SegmentCount; i++)
                     {
@@ -87,19 +118,28 @@ namespace dxf_to_surface_ver2.src.model_store.drawing_objects
                     edgePointsDict.Add(pData.PId, edgePoints);
 
                     EdgeData.AddEdge(pData.PId, edgePoints);
+
+                    //_____________________________________________________________________________________
+                    // Add circle labels
+                    labelText = "CircleID:" + pData.PId.ToString();
+                    int midIndex = (int)(edgePoints.Count / 2.0f);
+                    labelPosition = edgePoints[midIndex];
+                    labelColor = gvariables_static.ColorUtils.get_CircleColor();
+
+                    LabelData.AddDrawingLabel(labelText, labelPosition, labelColor);
                 }
                 else if (pData.PKind == PrimitiveKind.Ellipse)
                 {
                     int SegmentCount = 0;
-                    if (pData.EllipseData.Type == ArcType.Full)
+                    if (pData.EllipseData.CurveType == ArcType.Full)
                     {
                         // Full ellipse case
-                        SegmentCount = PrimitiveUtils.TessalateEllipticalArc(pData.EllipseData.EllipseMajorRadius, 
+                        SegmentCount = PrimitiveUtils.TessalateEllipticalArc(pData.EllipseData.EllipseMajorRadius,
                             pData.EllipseData.EllipseMinorRadius, 2.0 * Math.PI);
 
 
                     }
-                    else if (pData.EllipseData.Type == ArcType.Arc)
+                    else if (pData.EllipseData.CurveType == ArcType.Arc)
                     {
                         // Elliptical arc case
                         double sweepAngle = PrimitiveUtils.CCWSweep(pData.EllipseData.StartAngle, pData.EllipseData.EndAngle);
@@ -108,7 +148,7 @@ namespace dxf_to_surface_ver2.src.model_store.drawing_objects
 
                     }
 
-                    double param_t_interval = 1.0 / SegmentCount;
+                    double param_t_interval = 1.0 / (SegmentCount - 1);
 
                     for (int i = 0; i < SegmentCount; i++)
                     {
@@ -122,6 +162,15 @@ namespace dxf_to_surface_ver2.src.model_store.drawing_objects
                     edgePointsDict.Add(pData.PId, edgePoints);
 
                     EdgeData.AddEdge(pData.PId, edgePoints);
+
+                    //_____________________________________________________________________________________
+                    // Add ellipse labels
+                    labelText = "EllipseID:" + pData.PId.ToString();
+                    int midIndex = (int)(edgePoints.Count / 2.0f);
+                    labelPosition = edgePoints[midIndex];
+                    labelColor = gvariables_static.ColorUtils.get_EllipseColor();
+
+                    LabelData.AddDrawingLabel(labelText, labelPosition, labelColor);
                 }
                 else if (pData.PKind == PrimitiveKind.Spline)
                 {
@@ -133,7 +182,7 @@ namespace dxf_to_surface_ver2.src.model_store.drawing_objects
 
                     int SegmentCount = PrimitiveUtils.TessalateSplineArc(arcLength, conservativeR);
 
-                    double param_t_interval = 1.0 / SegmentCount;
+                    double param_t_interval = 1.0 / (SegmentCount - 1);
 
                     for (int i = 0; i < SegmentCount; i++)
                     {
@@ -146,18 +195,88 @@ namespace dxf_to_surface_ver2.src.model_store.drawing_objects
                     edgePointsDict.Add(pData.PId, edgePoints);
 
                     EdgeData.AddEdge(pData.PId, edgePoints);
+
+                    //_____________________________________________________________________________________
+                    // Add spline labels
+                    labelText = "SplineID:" + pData.PId.ToString();
+                    int midIndex = (int)(edgePoints.Count / 2.0f);
+                    labelPosition = edgePoints[midIndex];
+                    labelColor = gvariables_static.ColorUtils.get_SplineColor();
+
+                    LabelData.AddDrawingLabel(labelText, labelPosition, labelColor);
                 }
 
             }
 
 
+            // 3. Create surfaces from Regions
+            foreach (RegionStore region in planarGraph.RegionDatas.Values)
+            {
+                int regionId = region.RegionId;
+                IReadOnlyList<int> OuterRingHalfEdgeIds = region.OuterRingHalfEdgeIds;
+                IReadOnlyList<IReadOnlyList<int>> InnerRingHalfEdgeIds = region.InnerRingHalfEdgeIds;
+
+                //1. Create the vertices forming the outer boundary of the region
+                List<Vector2> outerBoundaryVertices = new List<Vector2>();
+
+                foreach (int halfEdgeId in OuterRingHalfEdgeIds)
+                {
+                    HalfEdgeStore he = planarGraph.HalfEdgeDatas[halfEdgeId];
+                    // PrimitiveDataStore pData = planarGraph.PrimitiveDatas[he.EdgePrimitiveId];
+
+                    List<Vector2> edgePoints = edgePointsDict[he.EdgePrimitiveId];
+
+                    if (he.IsReversed)
+                    {
+                        edgePoints.Reverse();
+                    }
+
+                    // Remove the first point to avoid duplication with the previous edge's last point 
+                    edgePoints.RemoveAt(0);
+
+                    // Add the edge points to the outer boundary vertices
+                    outerBoundaryVertices.AddRange(edgePoints);
+                }
+
+
+                // 2. Create the vertices forming the inner boundaries (holes) of the region
+                List<List<Vector2>> innerBoundaryVerticesList = new List<List<Vector2>>();
+
+                foreach (IReadOnlyList<int> innerRingHalfEdgeIds in InnerRingHalfEdgeIds)
+                {
+                    List<Vector2> innerBoundaryVertices = new List<Vector2>();
+                    foreach (int halfEdgeId in innerRingHalfEdgeIds)
+                    {
+                        HalfEdgeStore he = planarGraph.HalfEdgeDatas[halfEdgeId];
+                        // PrimitiveDataStore pData = planarGraph.PrimitiveDatas[he.EdgePrimitiveId];
+
+                        List<Vector2> edgePoints = edgePointsDict[he.EdgePrimitiveId];
+                        
+                        if (he.IsReversed)
+                        {
+                            edgePoints.Reverse();
+                        }
+                        
+                        // Remove the first point to avoid duplication with the previous edge's last point 
+                        edgePoints.RemoveAt(0);
+                        
+                        // Add the edge points to the inner boundary vertices
+                        innerBoundaryVertices.AddRange(edgePoints);
+                    }
+                    innerBoundaryVerticesList.Add(innerBoundaryVertices);
+                }
+                
+                SurfaceData.AddSurface(regionId, outerBoundaryVertices, innerBoundaryVerticesList);
+            }
 
 
 
 
-
-
-
+            // Update the Drawing Buffers
+            PointData.UpdateBuffers();
+            EdgeData.UpdateBuffers();
+            LabelData.UpdateBuffers();
+            SurfaceData.UpdateBuffers();
 
         }
 
@@ -169,21 +288,45 @@ namespace dxf_to_surface_ver2.src.model_store.drawing_objects
         public void PaintDrawing()
         {
             // Paint the drawing data
-            // SurfaceData.PaintSurfaces();
+            SurfaceData.PaintSurfaces();
             EdgeData.PaintEdges();
             PointData.PaintPoints();
-            
-        }   
+            LabelData.PaintLabels();
+
+        }
 
 
         public void update_openTK_uniforms(drawing_events graphic_events_control)
         {
             PointData.update_openTK_uniforms(graphic_events_control);
             EdgeData.update_openTK_uniforms(graphic_events_control);
-           // SurfaceData.update_openTK_uniforms(graphic_events_control);
+            LabelData.update_openTK_uniforms(graphic_events_control);
+            SurfaceData.update_openTK_uniforms(graphic_events_control);
         }
 
 
 
+
+        public void ClearSelectedNodes()
+        {
+
         }
+
+        public void ClearSelectedEdges()
+        {
+
+        }
+
+        public void AddSelectedSurface(List<int> surfaceIds)
+        {
+            selectedSurfaceIds = new HashSet<int>(surfaceIds);
+        }
+
+        public void ClearSelectedSurfaces()
+        {
+            selectedSurfaceIds.Clear();
+        }
+
+
+    }
 }

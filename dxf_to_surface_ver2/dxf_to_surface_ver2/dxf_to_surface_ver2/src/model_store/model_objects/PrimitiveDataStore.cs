@@ -60,7 +60,7 @@ namespace dxf_to_surface_ver2.src.model_store.model_objects
 
 
         const int MAX_TESSELATION_SEGMENTS = 256;
-        private const float SAGITTA_TOLERANCE_PX = 0.25f;
+        private const float SAGITTA_TOLERANCE_PX = 0.08f; // 0.05f; 0.1f
 
         // maxChordLength = sqrt(8 * R * tolerance), computed by caller or here.
         // tolerance is the maximum allowed sagitta (distance from true curve to chord),

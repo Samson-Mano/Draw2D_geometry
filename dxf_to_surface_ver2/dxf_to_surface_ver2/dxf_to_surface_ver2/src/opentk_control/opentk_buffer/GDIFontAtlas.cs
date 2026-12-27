@@ -12,7 +12,7 @@ using OpenTK;
 using OpenTK.Graphics;
 using OpenTK.Graphics.OpenGL4;
 using OpenTK.Input;
-using dxf_to_surface.src.global_variables;
+using dxf_to_surface_ver2.src.global_variables;
 
 namespace dxf_to_surface_ver2.src.opentk_control.opentk_buffer
 {

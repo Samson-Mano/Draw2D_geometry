@@ -22,7 +22,7 @@ namespace dxf_to_surface_ver2
     public partial class main_frm : Form
     {
         // main model data store
-        public modeldata_store modeldata;
+        public ModelDataStore ModelData;
 
         // Zoom To Fit 
         private Timer zoomToFitTimer;
@@ -42,7 +42,7 @@ namespace dxf_to_surface_ver2
         {
             InitializeComponent();
 
-            modeldata = new modeldata_store();
+            ModelData = new ModelDataStore();
             axisdata = new axisdata_store();
 
 
@@ -63,7 +63,7 @@ namespace dxf_to_surface_ver2
             glControl_main_panel.Dock = DockStyle.Fill;
 
             // Create the main font atlas
-            modeldata.InitializeModelGeom();
+            ModelData.InitializeModelGeom();
 
             gvariables_static.main_font.CreateAtlas("Calibri");
 
@@ -104,7 +104,7 @@ namespace dxf_to_surface_ver2
             // Clear the background
             GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
 
-            modeldata.paint_model();
+            ModelData.PaintModel();
 
             // Draw the axis arrows
             axisdata.draw_axis_arrows();
@@ -117,7 +117,7 @@ namespace dxf_to_surface_ver2
             glControl_main_panel.SwapBuffers();
 
             // Update the zoom value
-            double zm_val = modeldata.graphic_events_control.zoom_val;
+            double zm_val = ModelData.graphic_events_control.zoom_val;
             toolStripStatusLabel_zoom_value.Text = "Zoom: " + (gvariables_static.RoundOff((int)(zm_val * 100))).ToString() + "%";
 
         }
@@ -125,11 +125,11 @@ namespace dxf_to_surface_ver2
         private void glControl_main_panel_SizeChanged(object sender, EventArgs e)
         {
             // Note: SizeChanged can fire before the OpenGL context exists (e.g., during form initialization, Load etc).
-            if (glControl_main_panel == null || modeldata == null)
+            if (glControl_main_panel == null || ModelData == null)
                 return;
 
             // Update the size of the drawing area
-            modeldata.graphic_events_control.update_drawing_area_size(glControl_main_panel.Width,
+            ModelData.graphic_events_control.update_drawing_area_size(glControl_main_panel.Width,
                 glControl_main_panel.Height);
 
             axisdata.UpdateAxisArrowCenter(glControl_main_panel.Width, glControl_main_panel.Height);
@@ -153,13 +153,13 @@ namespace dxf_to_surface_ver2
             if (e.Button == MouseButtons.Left)
             {
                 // Left button down
-                modeldata.graphic_events_control.handleMouseLeftButtonClick(true, e.X, e.Y);
+                ModelData.graphic_events_control.handleMouseLeftButtonClick(true, e.X, e.Y);
 
             }
             else if (e.Button == MouseButtons.Right)
             {
                 // Right button down
-                modeldata.graphic_events_control.handleMouseRightButtonClick(true, e.X, e.Y);
+                ModelData.graphic_events_control.handleMouseRightButtonClick(true, e.X, e.Y);
 
             }
 
@@ -170,7 +170,7 @@ namespace dxf_to_surface_ver2
         private void glControl_main_panel_MouseWheel(object sender, System.Windows.Forms.MouseEventArgs e)
         {
             // Mouse wheel
-            modeldata.graphic_events_control.handleMouseScroll(e.Delta, e.X, e.Y);
+            ModelData.graphic_events_control.handleMouseScroll(e.Delta, e.X, e.Y);
 
             glControl_main_panel.Invalidate();
 
@@ -179,7 +179,7 @@ namespace dxf_to_surface_ver2
         private void glControl_main_panel_MouseMove(object sender, MouseEventArgs e)
         {
             // Mouse move 
-            modeldata.graphic_events_control.handleMouseMove(e.X, e.Y);
+            ModelData.graphic_events_control.handleMouseMove(e.X, e.Y);
 
             glControl_main_panel.Invalidate();
         }
@@ -189,13 +189,13 @@ namespace dxf_to_surface_ver2
             if (e.Button == MouseButtons.Left)
             {
                 // Left button up
-                modeldata.graphic_events_control.handleMouseLeftButtonClick(false, e.X, e.Y);
+                ModelData.graphic_events_control.handleMouseLeftButtonClick(false, e.X, e.Y);
 
             }
             else if (e.Button == MouseButtons.Right)
             {
                 // Right button up
-                modeldata.graphic_events_control.handleMouseRightButtonClick(false, e.X, e.Y);
+                ModelData.graphic_events_control.handleMouseRightButtonClick(false, e.X, e.Y);
 
             }
 
@@ -203,7 +203,7 @@ namespace dxf_to_surface_ver2
 
 
             // Update the Edge Constraint Form data
-            if (modeldata.isEdgeConstraintUpdateInProgress == true)
+            if (ModelData.isEdgeConstraintUpdateInProgress == true)
             {
                 edgeconstraint_Form.update_dataGridView();
                 edgeconstraint_Form.update_selected_edge_list();
@@ -211,48 +211,19 @@ namespace dxf_to_surface_ver2
 
 
             // Update the Node Constraint Form data
-            if (modeldata.isNodeConstraintUpdateInProgress == true)
+            if (ModelData.isNodeConstraintUpdateInProgress == true)
             {
                 nodeconstraint_Form.update_dataGridView();
                 nodeconstraint_Form.update_selected_node_list();
             }
 
-
-            //// Update the Material Property Form data
-            //if (modeldata.isMaterialUpdateInProgress == true)
-            //{
-            //    matprop_Form.update_selected_element_list();
-
-            //}
-
-            //// Update the Load Form data
-            //if (modeldata.isLoadUpdateInProgress == true)
-            //{
-            //    load_Form.update_selected_node_list();
-
-            //}
-
-            //// Update the Nodal Constraint Form data
-            //if (modeldata.isConstraintUpdateInProgress == true)
-            //{
-            //    constraint_Form.update_selected_node_list();
-
-            //}
-
-            //// Update the Result Annotation Form data
-            //if (modeldata.isAnnotateResultInProgress == true)
-            //{
-            //    // Update the selected result points
-            //    annotate_Form.updateSelectedResultPointsDataGridView();
-
-            //}
         }
 
 
         private void glControl_main_panel_KeyDown(object sender, KeyEventArgs e)
         {
             // Keyboard Key Down
-            modeldata.graphic_events_control.handleKeyboardAction(true, e.KeyValue);
+            ModelData.graphic_events_control.handleKeyboardAction(true, e.KeyValue);
 
             glControl_main_panel.Invalidate();
 
@@ -262,12 +233,12 @@ namespace dxf_to_surface_ver2
         private void glControl_main_panel_KeyUp(object sender, KeyEventArgs e)
         {
             // Keyboard Key Up
-            modeldata.graphic_events_control.handleKeyboardAction(false, e.KeyValue);
+            ModelData.graphic_events_control.handleKeyboardAction(false, e.KeyValue);
 
             glControl_main_panel.Invalidate();
 
             // If zoom-to-fit started, start the timer
-            if (modeldata.graphic_events_control.isZoomToFitInProgress == true)
+            if (ModelData.graphic_events_control.isZoomToFitInProgress == true)
             {
                 // Start the zoomToFit timer
                 if (!zoomToFitTimer.Enabled)
@@ -288,7 +259,7 @@ namespace dxf_to_surface_ver2
             // Refresh the glControl_main_panel as the zoom to fit operation in progress
             glControl_main_panel.Invalidate();
 
-            if (modeldata.graphic_events_control.isZoomToFitInProgress == false)
+            if (ModelData.graphic_events_control.isZoomToFitInProgress == false)
             {
                 // End the zoom to fit operation
                 // Stop zoom-to-fit operation once done
@@ -335,7 +306,7 @@ namespace dxf_to_surface_ver2
                 try
                 {
 
-                    modeldata.importFile(filePath);
+                    ModelData.ImportFile(filePath, 0);
 
                     // Do something with the file content, e.g., parse the model
                     // MessageBox.Show("Model file loaded successfully!", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -355,7 +326,7 @@ namespace dxf_to_surface_ver2
 
         private void exportFDMSurfaceToolStripMenuItem_Click(object sender, EventArgs e)
         {
-            if(modeldata.IsModelSet == false)
+            if(ModelData.IsModelSet == false)
             {
                 // MessageBox.Show("No model data to export. Please import a model first.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
@@ -374,7 +345,7 @@ namespace dxf_to_surface_ver2
                 string filePath = saveFileDialog.FileName;
                 try
                 {
-                    modeldata.exportBINFile(filePath);
+                    ModelData.ExportFile(filePath);
                     // Do something with the file content, e.g., parse the model
                     // MessageBox.Show("Model file exported successfully!", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
@@ -402,9 +373,9 @@ namespace dxf_to_surface_ver2
                 string filePath = openFileDialog.FileName;
                 try
                 {
-                    modeldata.importBINFile(filePath);
+                    ModelData.ImportFile(filePath, 1);
 
-                    modeldata.graphic_events_control.update_drawing_area_size(glControl_main_panel.Width,
+                    ModelData.graphic_events_control.update_drawing_area_size(glControl_main_panel.Width,
                 glControl_main_panel.Height);
 
                     // Do something with the file content, e.g., parse the model
@@ -428,14 +399,14 @@ namespace dxf_to_surface_ver2
 
         private void nodeConstraintToolStripMenuItem_Click(object sender, EventArgs e)
         {
-            if (modeldata.IsModelSet == false)
+            if (ModelData.IsModelSet == false)
                 return;
 
 
             // Check if nodeconstraint_Form is null or disposed
             if (nodeconstraint_Form == null || nodeconstraint_Form.IsDisposed)
             {
-                nodeconstraint_Form = new nodeconstraint_frm(ref modeldata);
+                nodeconstraint_Form = new nodeconstraint_frm(ref ModelData);
 
                 // Make it behave like a tool window
                 nodeconstraint_Form.FormBorderStyle = FormBorderStyle.SizableToolWindow;
@@ -452,8 +423,8 @@ namespace dxf_to_surface_ver2
             }
 
             // Turn on Flag Node Constraint update form is open
-            modeldata.isNodeConstraintUpdateInProgress = true;
-            modeldata.drawing_data.clear_selected_nodes();
+            ModelData.isNodeConstraintUpdateInProgress = true;
+            ModelData.DrawingData.ClearSelectedNodes();
 
             // Show the form
             if (!nodeconstraint_Form.Visible)
@@ -473,14 +444,14 @@ namespace dxf_to_surface_ver2
 
         private void edgeConstraintToolStripMenuItem_Click(object sender, EventArgs e)
         {
-            if (modeldata.IsModelSet == false)
+            if (ModelData.IsModelSet == false)
                 return;
 
 
             // Check if edgeconstraint_Form is null or disposed
             if (edgeconstraint_Form == null || edgeconstraint_Form.IsDisposed)
             {
-                edgeconstraint_Form = new edgeconstraint_frm(ref modeldata);
+                edgeconstraint_Form = new edgeconstraint_frm(ref ModelData);
 
                 // Make it behave like a tool window
                 edgeconstraint_Form.FormBorderStyle = FormBorderStyle.SizableToolWindow;
@@ -497,8 +468,8 @@ namespace dxf_to_surface_ver2
             }
 
             // Turn on Flag Edge Constraint update form is open
-            modeldata.isEdgeConstraintUpdateInProgress = true;
-            modeldata.drawing_data.clear_selected_edges();
+            ModelData.isEdgeConstraintUpdateInProgress = true;
+            ModelData.DrawingData.ClearSelectedEdges();
 
             // Show the form
             if (!edgeconstraint_Form.Visible)
@@ -518,14 +489,14 @@ namespace dxf_to_surface_ver2
 
         private void surfaceConstraintToolStripMenuItem_Click(object sender, EventArgs e)
         {
-            if (modeldata.IsModelSet == false)
+            if (ModelData.IsModelSet == false)
                 return;
 
 
             // Check if surfaceconstraint_Form is null or disposed
             if (surfaceconstraint_Form == null || surfaceconstraint_Form.IsDisposed)
             {
-                surfaceconstraint_Form = new surfaceconstraint_frm(ref modeldata);
+                surfaceconstraint_Form = new surfaceconstraint_frm(ref ModelData);
 
                 // Make it behave like a tool window
                 surfaceconstraint_Form.FormBorderStyle = FormBorderStyle.SizableToolWindow;
@@ -542,8 +513,8 @@ namespace dxf_to_surface_ver2
             }
 
             // Turn on Flag Surface Constraint update form is open
-            // modeldata.isSurfaceConstraintUpdateInProgress = true;
-            modeldata.drawing_data.add_selected_surface(new List<int>()); // Clear the selected surfaces
+            ModelData.isSurfaceConstraintUpdateInProgress = true;
+            ModelData.DrawingData.ClearSelectedSurfaces(); // Clear the selected surfaces
 
             // Show the form
             if (!surfaceconstraint_Form.Visible)
@@ -603,7 +574,7 @@ namespace dxf_to_surface_ver2
 
         public void CallFrom_constraint_frms()
         {
-            modeldata.update_openTK_uniforms();
+            ModelData.update_openTK_uniforms();
 
             glControl_main_panel.Invalidate();
         }

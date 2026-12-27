@@ -59,9 +59,9 @@ namespace dxf_to_surface_ver2.other_windows
             // Refresh the DataGridView with the selected node data
             dataGridView_nodedata.Rows.Clear();
 
-            foreach (int nodeID in model_data.drawing_data.node_data.selected_node_ids)
+            foreach (int nodeID in ModelData.DrawingData.selectedNodeIds)
             {
-                Vector2 nodeData = model_data.drawing_data.node_data.nodeMap[nodeID];
+                Vector2 nodeData = ModelData.PlanarGraph.NodeDatas[nodeID].NodePoint;
 
                 string nodeDataString = $"X: {nodeData.X}, Y: {nodeData.Y}";
 
@@ -84,8 +84,8 @@ namespace dxf_to_surface_ver2.other_windows
 
         private void nodeconstraint_frm_FormClosing(object sender, FormClosingEventArgs e)
         {
-            model_data.isNodeConstraintUpdateInProgress = false;
-            model_data.drawing_data.clear_selected_nodes();
+            ModelData.isNodeConstraintUpdateInProgress = false;
+            ModelData.DrawingData.ClearSelectedNodes();
 
             // Call the main form
             if (this.Owner is main_frm mainForm)

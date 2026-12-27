@@ -425,7 +425,7 @@ namespace dxf_to_surface_ver2.src.events_handler
 
 
         public static void import_DXF_file(string filePath, ref List<PrimitiveDataStore> primitives, 
-            ref List<Vector2> nodePtsList, ref bool IsModelSet)
+            ref List<Vector2> scalingPoints, ref bool IsModelSet)
         {
 
             // Read the entire file into a string
@@ -759,7 +759,7 @@ namespace dxf_to_surface_ver2.src.events_handler
                 j++;
             }
 
-            List<Vector2> scalingPoints = new List<Vector2>();
+            scalingPoints = new List<Vector2>();
 
             foreach (DxfLine ln in allDxfLines.Values)
             {

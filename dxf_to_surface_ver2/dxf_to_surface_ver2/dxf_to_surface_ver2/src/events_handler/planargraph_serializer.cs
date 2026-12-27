@@ -198,7 +198,7 @@ namespace dxf_to_surface_ver2.src.events_handler
             bw.Write(pdata.CircleData.StartAngle); // double
             bw.Write(pdata.CircleData.EndAngle); // double
 
-            int type = pdata.CircleData.Type == ArcType.Full ? 0 : 1; // 0 for full circle, 1 for arc
+            int type = pdata.CircleData.CurveType == ArcType.Full ? 0 : 1; // 0 for full circle, 1 for arc
 
             bw.Write(type); // Int 0 for full circle, 1 for arc
 
@@ -215,7 +215,7 @@ namespace dxf_to_surface_ver2.src.events_handler
             bw.Write(pdata.EllipseData.StartAngle); // double
             bw.Write(pdata.EllipseData.EndAngle); // double
 
-            int type = pdata.EllipseData.Type == ArcType.Full ? 0 : 1; // 0 for full ellipse, 1 for elliptical arc
+            int type = pdata.EllipseData.CurveType == ArcType.Full ? 0 : 1; // 0 for full ellipse, 1 for elliptical arc
 
             bw.Write(type);
 
@@ -328,7 +328,7 @@ namespace dxf_to_surface_ver2.src.events_handler
                         List<int> outgoingIds = br.ReadIntList();
 
                        NodeDataStore nd = new NodeDataStore(pointId, pt);
-                        nd.OutgoingHalfEdgesId = outgoingIds;
+                        nd.OutgoingHalfEdgeIds = outgoingIds;
                         nodePoints[key] = nd;
                     }
 
@@ -502,9 +502,8 @@ namespace dxf_to_surface_ver2.src.events_handler
             HalfEdgeStore he = new HalfEdgeStore(HalfEdgeId, TwinHalfEdgeId, PrimitiveId, 
                 StartPtId, EndPtId, IsReversed);
 
-            he.NextHalfEdgeId = NextHalfEdgeId;
-            he.PrevHalfEdgeId = PrevHalfEdgeId;
-            
+            he.SetNextPrevEdgeIds(prevHalfEdgeId: PrevHalfEdgeId, nextHalfEdgeId: NextHalfEdgeId);
+                        
             he.LeftRegionId = LeftRegionId;
 
             return he;
@@ -531,10 +530,8 @@ namespace dxf_to_surface_ver2.src.events_handler
             List<int> ChildrenRegionIds = br.ReadIntList();
 
             // Region is stored as direct assignment
-            RegionStore rg = new RegionStore();
+            RegionStore rg = new RegionStore(regionId, outerRingIds);
 
-            rg.RegionId = regionId;
-            rg.OuterRingHalfEdgeIds = outerRingIds;
             rg.InnerRingHalfEdgeIds = innerRingIds;
             rg.ParentRegionId = ParentRegionId;
             rg.ChildRegionIds = ChildrenRegionIds;
