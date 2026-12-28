@@ -16,7 +16,7 @@ using dxf_to_surface_ver2.src.global_variables;
 namespace dxf_to_surface_ver2.src.model_store.drawing_objects
 {
 
-    public class DrwaingSurfaceStore
+    public class DrawingSurfaceStore
     {
         public int SurfaceId { get; set; } = -1;  // unique identifier for the surface
         public List<Vector2> SurfaceOuterVertices { get; set; } = new List<Vector2>();  // list of vertices defining the surface
@@ -34,7 +34,7 @@ namespace dxf_to_surface_ver2.src.model_store.drawing_objects
 
     public class DrawingSurfaceListStore
     {
-        public Dictionary<int, DrwaingSurfaceStore> SurfaceList { get; set; } = new Dictionary<int, DrwaingSurfaceStore>();
+        public Dictionary<int, DrawingSurfaceStore> SurfaceList { get; set; } = new Dictionary<int, DrawingSurfaceStore>();
 
         public int SurfaceCount { get { return SurfaceList.Count; } }
 
@@ -43,6 +43,7 @@ namespace dxf_to_surface_ver2.src.model_store.drawing_objects
         private VertexArray _surfaceVAO;
         private VertexBuffer _surfaceVBO;
         private IndexBuffer _surfaceIBO;
+        private IndexBuffer _selectedsurfacesIBO; // Index buffer for selected surfaces
 
 
         private VertexArray _boundaryVAO;
@@ -56,10 +57,13 @@ namespace dxf_to_surface_ver2.src.model_store.drawing_objects
 
         private Shader _surfaceShader;
 
+        public HashSet<int> selectedSurfaceIds = new HashSet<int>();
+
+
 
         public DrawingSurfaceListStore()
         {
-            SurfaceList = new Dictionary<int, DrwaingSurfaceStore>();
+            SurfaceList = new Dictionary<int, DrawingSurfaceStore>();
 
             // Initialize rendering resources
             InitializeShader();
@@ -82,6 +86,7 @@ namespace dxf_to_surface_ver2.src.model_store.drawing_objects
             _surfaceVAO = new VertexArray();
             _surfaceVBO = new VertexBuffer(10);
             _surfaceIBO = new IndexBuffer(10);
+            _selectedsurfacesIBO = new IndexBuffer(10); // Initialize the index buffer for selected surfaces
 
             var surfaceLayout = new VertexBufferLayout();
             surfaceLayout.AddFloat(2);  // Surface vertex position (x, y)
@@ -168,7 +173,7 @@ namespace dxf_to_surface_ver2.src.model_store.drawing_objects
 
 
 
-            DrwaingSurfaceStore newSurface = new DrwaingSurfaceStore
+            DrawingSurfaceStore newSurface = new DrawingSurfaceStore
             {
                 SurfaceId = surfaceId,
                 SurfaceOuterVertices = outerVertices,
@@ -203,6 +208,10 @@ namespace dxf_to_surface_ver2.src.model_store.drawing_objects
             _surfaceVAO.Bind();
             _surfaceIBO.Bind();
 
+
+            _surfaceShader.SetFloat("isSelected", 0.0f); // Set the uniform to indicate selected surfaces
+            _surfaceShader.SetFloat("vertexTransparency", FACE_TRANSPARENCY_SCALE); // Set the uniform for transparency
+
             // Draw the surfaces as triangles
             GL.DrawElements(PrimitiveType.Triangles, _surfaceIBO.BufferCount, DrawElementsType.UnsignedInt, 0);
 
@@ -210,7 +219,34 @@ namespace dxf_to_surface_ver2.src.model_store.drawing_objects
             _surfaceVAO.UnBind();
             _surfaceIBO.UnBind();
 
+
+            PaintSelectedSurfaces();
+
         }
+
+
+        private void PaintSelectedSurfaces()
+        {
+            if (selectedSurfaceIds.Count == 0)
+                return;
+
+            // Bind the shader and set uniforms
+            _surfaceShader.Bind();
+            _surfaceVAO.Bind();
+            _selectedsurfacesIBO.Bind();
+
+            _surfaceShader.SetFloat("isSelected", 1.0f); // Set the uniform to indicate selected surfaces
+            _surfaceShader.SetFloat("vertexTransparency", 1.0f); // Set the uniform for transparency
+
+            // Draw the selected surfaces as triangles
+            GL.DrawElements(PrimitiveType.Triangles, _selectedsurfacesIBO.BufferCount, DrawElementsType.UnsignedInt, 0);
+
+            _surfaceShader.UnBind();
+            _surfaceVAO.UnBind();
+            _selectedsurfacesIBO.UnBind();
+        }
+
+
 
         public void UpdateBuffers()
         {
@@ -244,7 +280,7 @@ namespace dxf_to_surface_ver2.src.model_store.drawing_objects
                 }
 
 
-                for(int i = 0; i < surface.TriangulationIndices.Count; i++)
+                for (int i = 0; i < surface.TriangulationIndices.Count; i++)
                 {
                     int idx = surface.TriangulationIndices[i];
                     tri_indices.Add(idx + IndexOffset);
@@ -267,6 +303,51 @@ namespace dxf_to_surface_ver2.src.model_store.drawing_objects
 
 
         }
+
+
+        public void UpdateSelectedSurfaceBuffers()
+        {
+            // Set the buffer for index
+            List<int> selected_surface_indices = new List<int>();
+            int IndexOffset = 0;
+
+            foreach (int surfaceId in SurfaceList.Keys)
+            {
+                bool IsSelected = this.selectedSurfaceIds.Contains(surfaceId);
+                get_selected_surface_buffers(IsSelected, surfaceId, ref selected_surface_indices, ref IndexOffset);
+            }
+
+
+            // Update the index buffer for selected surfaces
+            _selectedsurfacesIBO.ClearIndexBuffer();
+            _selectedsurfacesIBO.AppendIndexBuffer(selected_surface_indices.ToArray());
+        }
+
+
+
+        private void get_selected_surface_buffers(bool IsSelected, int surfaceId,
+            ref List<int> selected_surface_indices, ref int IndexOffset)
+        {
+
+
+            DrawingSurfaceStore surface = SurfaceList[surfaceId];
+
+            if (IsSelected)
+            {
+                for (int i = 0; i < surface.TriangulationIndices.Count; i++)
+                {
+                    int idx = surface.TriangulationIndices[i];
+                    selected_surface_indices.Add(idx + IndexOffset);
+                }
+            }
+
+            IndexOffset += surface.TriangulationVertices.Count;
+
+
+        }
+
+
+
 
 
 

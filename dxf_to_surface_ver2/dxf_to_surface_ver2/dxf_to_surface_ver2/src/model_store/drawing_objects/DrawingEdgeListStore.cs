@@ -46,6 +46,7 @@ namespace dxf_to_surface_ver2.src.model_store.drawing_objects
 
         private Vector4 selectedEdgeVertexColor = new Vector4(1.0f, 0.0f, 0.0f, 1.0f);
 
+        public HashSet<int> selectedEdgeIds = new HashSet<int>();
 
 
 
@@ -131,6 +132,7 @@ namespace dxf_to_surface_ver2.src.model_store.drawing_objects
             _edgesVAO.Bind();
             _edgesIBO.Bind();
 
+            _edgesShader.SetFloat("isSelected", 0.0f);
 
             // Draw the edges as lines
             GL.DrawElements(PrimitiveType.Triangles, _edgesIBO.BufferCount, DrawElementsType.UnsignedInt, 0);
@@ -139,7 +141,33 @@ namespace dxf_to_surface_ver2.src.model_store.drawing_objects
             _edgesVAO.UnBind();
             _edgesIBO.UnBind();
 
+            // Paint selected edges
+            PaintSelectedEdges();
+
         }
+
+
+        private void PaintSelectedEdges()
+        {
+            if(selectedEdgeIds.Count == 0)
+                return;
+
+
+            // Bind the shader and vertex array object
+            _edgesShader.Bind();
+            _edgesVAO.Bind();
+            _selectededgesIBO.Bind();
+
+            _edgesShader.SetFloat("isSelected", 1.0f);
+
+            // Draw the selected edges as lines
+            GL.DrawElements(PrimitiveType.Triangles, _selectededgesIBO.BufferCount, DrawElementsType.UnsignedInt, 0);
+
+            _edgesShader.UnBind();
+            _edgesVAO.UnBind();
+            _selectededgesIBO.UnBind();
+        }
+
 
         public void UpdateBuffers()
         {
@@ -181,7 +209,7 @@ namespace dxf_to_surface_ver2.src.model_store.drawing_objects
                     Vector2 endPt = points[i];
                     Vector2 nextendPt = new Vector2(0);
 
-                    if ( i == points.Count - 1)
+                    if (i == points.Count - 1)
                     {
                         // Last segment, rotate the previous point around the end point
                         nextendPt = RotatePoint(points[i - 1], endPt, Math.PI);
@@ -259,6 +287,58 @@ namespace dxf_to_surface_ver2.src.model_store.drawing_objects
             double ry = dx * sin + dy * cos;
             return new Vector2((float)(rx + pivot.X), (float)(ry + pivot.Y));
         }
+
+
+
+        public void UpdateSelectedEdgeBuffers()
+        {
+            // Set the buffer for index
+            List<int> selected_edge_indices = new List<int>();
+            int t_id = 0;
+
+            foreach (int edgeId in EdgeList.Keys)
+            {
+                bool IsSelected = this.selectedEdgeIds.Contains(edgeId);
+                get_selected_edge_buffers(IsSelected, edgeId, ref selected_edge_indices, ref t_id);
+            }
+
+
+            // Update the index buffer for selected edges
+            _selectededgesIBO.ClearIndexBuffer();
+            _selectededgesIBO.AppendIndexBuffer(selected_edge_indices.ToArray());
+        }
+
+
+
+        private void get_selected_edge_buffers(bool IsSelected, int edgeId,
+            ref List<int> selected_edge_indices, ref int t_id)
+        {
+
+            List<Vector2> points = EdgeList[edgeId].LinePoints;
+
+
+            for (int i = 1; i < points.Count; i++)
+            {
+                if (IsSelected == true)
+                {
+                    // 6. Add the indices for the quad (two triangles)
+                    int[] quadIndices = new int[]
+                    {
+                            (t_id * 4) + 0, (t_id * 4) + 1, (t_id * 4) + 2, // First triangle
+                            (t_id * 4) + 2, (t_id * 4) + 1, (t_id * 4) + 3  // Second triangle
+                    };
+
+                    selected_edge_indices.AddRange(quadIndices);
+
+                }
+
+                t_id++;
+
+            }
+            // End of the edge segments loop
+
+        }
+
 
 
 

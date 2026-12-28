@@ -29,9 +29,9 @@ namespace dxf_to_surface_ver2.src.model_store.drawing_objects
 
        //  public HashSet<int> selectedNodeIds = new HashSet<int>();
 
-        public HashSet<int> selectedEdgeIds = new HashSet<int>();
+       // public HashSet<int> selectedEdgeIds = new HashSet<int>();
 
-        public HashSet<int> selectedSurfaceIds = new HashSet<int>();
+        // public HashSet<int> selectedSurfaceIds = new HashSet<int>();
 
 
         public DrawingDataStore(PlanarGraphStore planarGraph)
@@ -383,7 +383,62 @@ namespace dxf_to_surface_ver2.src.model_store.drawing_objects
             Vector2 modelCorner2 = TransformToModelSpace(c_pt, invMVP);
 
 
-           // EdgeData.SelectEdges(o_pt, c_pt, isRightButton);
+            bool IsSelectionChanged = false;
+
+            foreach (KeyValuePair<int, List<Vector2>> edgePts in edgePointsDict)
+            {
+                Vector2 startPt = edgePts.Value.First();
+
+                for (int i = 1; i < edgePts.Value.Count; i++)
+                {
+                    Vector2 endPt = edgePts.Value[i];
+                    bool IsEdgeSelected = false;
+                    if (gvariables_static.is_RectangleSelection == true)
+                    {
+                        // Check if the edge segment intersects with the selection rectangle
+                        IsEdgeSelected = gvariables_static.isEdgeIntersectRectangle(modelCorner1, 
+                            modelCorner2, startPt, endPt);
+
+                    }
+                    else
+                    {
+                        // Check if the edge segment intersects with the selection circle
+                        IsEdgeSelected = gvariables_static.isEdgeIntersectCircle(modelCorner1,
+                            modelCorner2, startPt, endPt);
+                    }
+
+
+                    if (IsEdgeSelected)
+                    {
+                        selected_edge_ids.Add(edgePts.Key);
+                        break; // No need to check further segments for this edge
+                    }
+                    startPt = endPt; // Move to the next segment
+                }
+            }
+
+
+            if (isRightButton == false)
+            {
+                // Add to the selected edge list
+                int initialCount = this.EdgeData.selectedEdgeIds.Count;
+                this.EdgeData.selectedEdgeIds.UnionWith(selected_edge_ids);
+                IsSelectionChanged = this.EdgeData.selectedEdgeIds.Count != initialCount;
+            }
+            else
+            {
+                // Remove from the selected edge list
+                int initialCount = this.EdgeData.selectedEdgeIds.Count;
+                this.EdgeData.selectedEdgeIds.ExceptWith(selected_edge_ids);
+                IsSelectionChanged = this.EdgeData.selectedEdgeIds.Count != initialCount;
+            }
+
+            if (IsSelectionChanged)
+            {
+                // Update the Selected Edge Buffers for rendering
+                this.EdgeData.UpdateSelectedEdgeBuffers();
+            }
+
         }
 
 
@@ -398,18 +453,17 @@ namespace dxf_to_surface_ver2.src.model_store.drawing_objects
 
         public void ClearSelectedEdges()
         {
+            // Clear the selected edge IDs
+            this.EdgeData.selectedEdgeIds.Clear();
+            this.EdgeData.UpdateSelectedEdgeBuffers();
 
-        }
-
-
-        public void AddSelectedSurface(List<int> surfaceIds)
-        {
-            selectedSurfaceIds = new HashSet<int>(surfaceIds);
         }
 
         public void ClearSelectedSurfaces()
         {
-            selectedSurfaceIds.Clear();
+            // Clear the selected surface IDs
+            this.SurfaceData.selectedSurfaceIds.Clear();
+            this.SurfaceData.UpdateSelectedSurfaceBuffers();
         }
 
 

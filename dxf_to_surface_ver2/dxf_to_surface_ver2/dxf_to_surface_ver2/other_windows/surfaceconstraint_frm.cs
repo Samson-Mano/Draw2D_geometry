@@ -117,18 +117,6 @@ namespace dxf_to_surface_ver2.other_windows
                 }
 
 
-
-                //foreach (region_store childSurface in surface.Children)
-                //{
-                //    nestedSurfaceIds.Add(childSurface.RegionId);
-                //    List<int> childHalfEdgeIds = new List<int>();
-                //    foreach (halfedge_store childHalfEdge in childSurface.OuterRing)
-                //    {
-                //        childHalfEdgeIds.Add(childHalfEdge.HalfEdgeId);
-                //    }
-                //    nestedHalfEdgeIds.Add(childHalfEdgeIds);
-                //}
-
                 double surfaceArea = ModelData.PlanarGraph.GetRegionArea(surface.RegionId);
 
                 // Write the data to the DataGridView
@@ -162,18 +150,17 @@ namespace dxf_to_surface_ver2.other_windows
         private void dataGridView_surfacedata_SelectionChanged(object sender, EventArgs e)
         {
             // Get the selected surface IDs from the DataGridView
-            List<int> selectedSurfaceIds = new List<int>();
+            ModelData.DrawingData.SurfaceData.selectedSurfaceIds = new HashSet<int>();
 
             foreach (DataGridViewRow row in dataGridView_surfacedata.SelectedRows)
             {
                 if (row.Cells[0].Value != null && int.TryParse(row.Cells[0].Value.ToString(), out int surfaceId))
                 {
-                    selectedSurfaceIds.Add(surfaceId);
+                    ModelData.DrawingData.SurfaceData.selectedSurfaceIds.Add(surfaceId);
                 }
             }
 
-            // Update the selected surfaces in the model data
-            ModelData.DrawingData.AddSelectedSurface(selectedSurfaceIds);
+            ModelData.DrawingData.SurfaceData.UpdateSelectedSurfaceBuffers(); // Update the selected surface buffers
 
             // Call the main form
             if (this.Owner is main_frm mainForm)

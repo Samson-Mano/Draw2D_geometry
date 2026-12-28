@@ -60,7 +60,14 @@ namespace dxf_to_surface_ver2.src.model_store.model_objects
 
 
         const int MAX_TESSELATION_SEGMENTS = 256;
-        private const float SAGITTA_TOLERANCE_PX = 0.08f; // 0.05f; 0.1f
+
+        const int MIN_TESSELATION_SEGMENTS = 10; // Ensure at least 4 segments for recognizability
+
+
+        private const float SAGITTA_TOLERANCE_PX = 0.04f; // 0.05f; 0.1f
+
+        private const float SAGITTA_TOLERANCE_PX_ELLIPSE = 0.01f; // 0.05f; 0.1f
+
 
         // maxChordLength = sqrt(8 * R * tolerance), computed by caller or here.
         // tolerance is the maximum allowed sagitta (distance from true curve to chord),
@@ -84,7 +91,7 @@ namespace dxf_to_surface_ver2.src.model_store.model_objects
             if (numSegments > MAX_TESSELATION_SEGMENTS)
                 numSegments = MAX_TESSELATION_SEGMENTS;
 
-            return Math.Max(numSegments, 1); // At least one segment
+            return Math.Max(numSegments, MIN_TESSELATION_SEGMENTS); // At least one segment
         }
 
 
@@ -100,16 +107,22 @@ namespace dxf_to_surface_ver2.src.model_store.model_objects
             // R_min = b^2 / a, so the tightest part of the arc is within tolerance.
             double rMin = (minorRadius * minorRadius) / majorRadius;
 
-            if (SAGITTA_TOLERANCE_PX >= rMin) return 1;
+            double a = Math.Max(majorRadius, minorRadius);
 
-            double maxAngle = 2.0 * Math.Acos(1.0 - (SAGITTA_TOLERANCE_PX / rMin));
+            // Worst chord error is at the tightest point (curvature radius b^2/a, speed b):
+            // error = a * (1 - cos(dt / 2))
+            double cosHalf = Math.Max(1.0 - SAGITTA_TOLERANCE_PX_ELLIPSE / a, -1.0);
+            double maxStep = 2.0 * Math.Acos(cosHalf);
 
-            int numSegments = (int)Math.Ceiling(sweepAngle / maxAngle);
+            // Keep the shape recognisable for tiny ellipses: at most 90 degrees per segment
+            maxStep = Math.Min(maxStep, Math.PI / 2.0);
+
+            int numSegments = (int)Math.Ceiling(sweepAngle / maxStep);
 
             if (numSegments > MAX_TESSELATION_SEGMENTS)
                 numSegments = MAX_TESSELATION_SEGMENTS;
 
-            return Math.Max(numSegments, 1); // At least one segment
+            return Math.Max(numSegments, MIN_TESSELATION_SEGMENTS); // At least four segments
         }
 
 
@@ -127,7 +140,7 @@ namespace dxf_to_surface_ver2.src.model_store.model_objects
             if (numSegments > MAX_TESSELATION_SEGMENTS)
                 numSegments = MAX_TESSELATION_SEGMENTS;
 
-            return Math.Max(numSegments, 1); // At least one segment
+            return Math.Max(numSegments, MIN_TESSELATION_SEGMENTS); // At least one segment
         }
 
 

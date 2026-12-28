@@ -224,7 +224,7 @@ namespace dxf_to_surface_ver2.src.opentk_control.shader_compiler
             return @"
 
             #version 330 core
-            uniform float IsSelected = 0.0f; // 0.0 = False, 1.0 = True
+            uniform float isSelected = 0.0f; // 0.0 = False, 1.0 = True
             in vec4 vColor;
             out vec4 fColor;
     
@@ -234,10 +234,10 @@ namespace dxf_to_surface_ver2.src.opentk_control.shader_compiler
                 vec3 col = vColor.rgb;
                 float a  = vColor.a;
 
-                if (IsSelected > 0.5)
+                if (isSelected > 0.5)
                 {
                     // Push toward white and make it more opaque
-                    vec3 selcolor = vec3(1.0, 0.6, 0.0); // Orange highlight for selected surfaces
+                    vec3 selcolor = vec3(1.0, 0.0, 0.0); // Red highlight for selected surfaces
                     col = mix(selcolor, vec3(1.0), 0.35);
                     a   = min(1.0, a * 2.0);
                 }

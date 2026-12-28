@@ -62,7 +62,7 @@ namespace dxf_to_surface_ver2.other_windows
             dataGridView_edgedata.Rows.Clear();
 
 
-            foreach (int edgeId in ModelData.DrawingData.selectedEdgeIds)
+            foreach (int edgeId in ModelData.DrawingData.EdgeData.selectedEdgeIds)
             {
 
                 PrimitiveDataStore pData = ModelData.PlanarGraph.PrimitiveDatas[edgeId];
