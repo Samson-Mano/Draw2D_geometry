@@ -143,9 +143,6 @@ namespace dxf_to_surface_ver2.src.events_handler
                 // Skip processing if there are no intersections for this line
                 if (line_intersection_data.Count == 0) continue;
 
-
-                line_intersection_data.Sort((a, b) => a.tSelf.CompareTo(b.tSelf));
-
                 // Dedupe near-duplicate tLine within PT_TOL-equivalent in t space.
                 line_intersection_data = DedupeByKey(line_intersection_data, h => h.tParam1, tol: PT_TOL);
 
@@ -276,12 +273,8 @@ namespace dxf_to_surface_ver2.src.events_handler
                 // Skip processing if there are no intersections for this line
                 if (line_intersection_data.Count == 0) continue;
 
-
-                line_intersection_data.Sort((a, b) => a.tLine.CompareTo(b.tLine));
-
                 // Dedupe near-duplicate tLine within PT_TOL-equivalent in t space.
                 line_intersection_data = DedupeByKey(line_intersection_data, h => h.tParam1, tol: PT_TOL);
-
 
                 // Get the original line
                 file_events.DxfLine originalLine = allDxfLines[lineId];
@@ -325,17 +318,15 @@ namespace dxf_to_surface_ver2.src.events_handler
                 // Skip processing if there are no intersections for this circle    
                 if (circle_intersection_data.Count == 0) continue;
 
-                circle_intersection_data.Sort((a, b) => a.tCircle.CompareTo(b.tCircle));
-
-                // Dedupe near-duplicate tLine within PT_TOL-equivalent in t space.
-                circle_intersection_data = DedupeByKey(circle_intersection_data, h => h.tParam2, tol: PT_TOL);
-
                 // Get the original circle
                 file_events.DxfCircle originalcircle = allDxfCircles[circleId];
 
-                double StartAngle = originalcircle.startAngle;
+                // Dedupe near-duplicate tLine within PT_TOL-equivalent in t space.
+                circle_intersection_data = DedupeAnglesByKey(circle_intersection_data, h => h.tParam2,
+                    StartAngle: allDxfCircles[circleId].startAngle, tol: PT_TOL);
 
-                if(originalcircle.type == 0)
+
+                if (originalcircle.type == 0)
                 {
                     // Full circle, split into segments based on intersection points
                     if (circle_intersection_data.Count == 1)
@@ -369,7 +360,7 @@ namespace dxf_to_surface_ver2.src.events_handler
                     else
                     {
                         var (tLine1, tCircle1, pt1) = circle_intersection_data[0];
-                        StartAngle = tCircle1;
+                        double StartAngle = tCircle1;
 
                         for (int i = 1; i < circle_intersection_data.Count; i++)
                         {
@@ -405,6 +396,7 @@ namespace dxf_to_surface_ver2.src.events_handler
                 else if (originalcircle.type == 1)
                 {
                     // Circular arc, split into segments based on intersection points
+                    double StartAngle = originalcircle.startAngle;
 
                     foreach (var (tLine, tCircle, pt) in circle_intersection_data)
                     {
@@ -566,12 +558,8 @@ namespace dxf_to_surface_ver2.src.events_handler
                 // Skip processing if there are no intersections for this line    
                 if (line_intersection_data.Count == 0) continue;
 
-
-                line_intersection_data.Sort((a, b) => a.tLine.CompareTo(b.tLine));
-
                 // Dedupe near-duplicate tLine within PT_TOL-equivalent in t space.
                 line_intersection_data = DedupeByKey(line_intersection_data, h => h.tParam1, tol: PT_TOL);
-
 
                 // Get the original line
                 file_events.DxfLine originalLine = allDxfLines[lineId];
@@ -614,14 +602,11 @@ namespace dxf_to_surface_ver2.src.events_handler
                 // Skip processing if there are no intersections for this ellipse    
                 if (ellipse_intersection_data.Count == 0) continue;
 
-
-                ellipse_intersection_data.Sort((a, b) => a.tEllipse.CompareTo(b.tEllipse));
-
-                // Dedupe near-duplicate tLine within PT_TOL-equivalent in t space.
-                ellipse_intersection_data = DedupeByKey(ellipse_intersection_data, h => h.tParam2, tol: PT_TOL);
-
                 // Get the original ellipse
                 file_events.DxfEllipse originalellipse = allDxfEllipses[ellipseId];
+
+                ellipse_intersection_data = DedupeAnglesByKey(ellipse_intersection_data, h => h.tParam2, 
+                    StartAngle:originalellipse.startParameter, tol: PT_TOL);
 
                 double StartAngle = originalellipse.startParameter;
 
@@ -856,7 +841,7 @@ namespace dxf_to_surface_ver2.src.events_handler
                 int lineId = kvp.Key;
                 List<(double tLine, double tSpline, Vector2 point)> line_intersection_data = kvp.Value;
 
-                line_intersection_data.Sort((a, b) => a.tLine.CompareTo(b.tLine));
+                // line_intersection_data.Sort((a, b) => a.tLine.CompareTo(b.tLine));
 
                 // Dedupe near-duplicate tLine within PT_TOL-equivalent in t space.
                 line_intersection_data = DedupeByKey(line_intersection_data, h => h.tParam1, tol: 1e-9);
@@ -1070,13 +1055,12 @@ namespace dxf_to_surface_ver2.src.events_handler
                 // Skip processing if there are no intersections for this circle
                 if (circle_intersection_data.Count == 0) continue;
 
-                circle_intersection_data.Sort((a, b) => a.tSelf.CompareTo(b.tSelf));
-
-                // Dedupe near-duplicate tLine within PT_TOL-equivalent in t space.
-                circle_intersection_data = DedupeByKey(circle_intersection_data, h => h.tParam1, tol: PT_TOL);
-
                 // Get the original circle
                 file_events.DxfCircle originalCircle = allDxfCircles[circleId];
+ 
+                circle_intersection_data = DedupeAnglesByKey(circle_intersection_data, h => h.tParam1,
+                   StartAngle: originalCircle.startAngle, tol: PT_TOL);
+
                 double StartAngle = originalCircle.startAngle;
 
                 if (originalCircle.type == 0)
@@ -1294,13 +1278,11 @@ namespace dxf_to_surface_ver2.src.events_handler
                 // Skip processing if there are no intersections for this circle    
                 if (circle_intersection_data.Count == 0) continue;
 
-                circle_intersection_data.Sort((a, b) => a.tCircle.CompareTo(b.tCircle));
-
-                // Dedupe near-duplicate tCircle within PT_TOL-equivalent in t space.
-                circle_intersection_data = DedupeByKey(circle_intersection_data, h => h.tParam1, tol: PT_TOL);
-
                 // Get the original circle
                 file_events.DxfCircle originalcircle = allDxfCircles[circleId];
+
+                circle_intersection_data = DedupeAnglesByKey(circle_intersection_data, h => h.tParam1,
+                    StartAngle: originalcircle.startAngle, tol: PT_TOL);
 
                 double StartAngle = originalcircle.startAngle;
 
@@ -1421,13 +1403,11 @@ namespace dxf_to_surface_ver2.src.events_handler
                 // Skip processing if there are no intersections for this ellipse    
                 if (ellipse_intersection_data.Count == 0) continue;
 
-                ellipse_intersection_data.Sort((a, b) => a.tEllipse.CompareTo(b.tEllipse));
-
-                // Dedupe near-duplicate tCircle within PT_TOL-equivalent in t space.
-                ellipse_intersection_data = DedupeByKey(ellipse_intersection_data, h => h.tParam2, tol: PT_TOL);
-
                 // Get the original ellipse
                 file_events.DxfEllipse originalellipse = allDxfEllipses[ellipseId];
+
+                ellipse_intersection_data = DedupeAnglesByKey(ellipse_intersection_data, h => h.tParam2,
+                   StartAngle:originalellipse.startParameter, tol: PT_TOL);
 
                 double StartAngle = originalellipse.startParameter;
 
@@ -1671,16 +1651,13 @@ namespace dxf_to_surface_ver2.src.events_handler
                 // Skip processing if there are no intersections for this ellipse    
                 if (ellipse_intersection_data.Count == 0) continue;
 
-
-                ellipse_intersection_data.Sort((a, b) => a.tSelf.CompareTo(b.tSelf));
-
-                // Dedupe near-duplicate tLine within PT_TOL-equivalent in t space.
-                ellipse_intersection_data = DedupeByKey(ellipse_intersection_data, h => h.tParam1, tol: PT_TOL);
-
                 // Get the original ellipse
                 file_events.DxfEllipse originalEllipse = allDxfEllipses[ellipseId];
-                double StartAngle = originalEllipse.startParameter;
 
+                ellipse_intersection_data = DedupeAnglesByKey(ellipse_intersection_data, h => h.tParam1, 
+                    StartAngle:originalEllipse.startParameter, tol: PT_TOL);
+
+                double StartAngle = originalEllipse.startParameter;
 
                 if (originalEllipse.type == 0)
                 {
@@ -1838,10 +1815,60 @@ namespace dxf_to_surface_ver2.src.events_handler
 
 
 
+        private static List<(double tParam1, double tParam2, Vector2 point)> DedupeByKey(List<(double tParam1, double tParam2,
+            Vector2 point)> items, Func<(double tParam1, double tParam2, Vector2 point), double> keySelector,
+    double tol = 1e-6)
+        {
+            items.Sort((a, b) => keySelector(a).CompareTo(keySelector(b)));
+            var result = new List<(double tParam1, double tParam2, Vector2 point)>();
+            foreach (var it in items)
+            {
+                if (result.Count > 0 && Math.Abs(keySelector(it) - keySelector(result[result.Count - 1])) <= tol)
+                    continue;
+                result.Add(it);
+            }
+            return result;
+        }
+
+
+
+        private static List<(double tParam1, double tParam2, Vector2 point)> DedupeAnglesByKey(
+    List<(double tParam1, double tParam2, Vector2 point)> items,
+    Func<(double tParam1, double tParam2, Vector2 point), double> keySelector,
+    double StartAngle,
+    double tol = 1e-6)
+        {
+            const double TwoPi = 2.0 * Math.PI;
+
+            // Helper: map an angle into [StartAngle, StartAngle + 2π) for sorting
+            double SortKey((double tParam1, double tParam2, Vector2 point) it)
+            {
+                double a = keySelector(it);
+                // Normalize into [0, 2π) first in case values are outside that range
+                a = a % TwoPi;
+                if (a < 0) a += TwoPi;
+                // Rotate so StartAngle becomes the smallest value
+                if (a < StartAngle) a += TwoPi;
+                return a;
+            }
+
+            items.Sort((a, b) => SortKey(a).CompareTo(SortKey(b)));
+
+            var result = new List<(double tParam1, double tParam2, Vector2 point)>();
+            foreach (var it in items)
+            {
+                if (result.Count > 0 &&
+                    Math.Abs(SortKey(it) - SortKey(result[result.Count - 1])) <= tol)
+                    continue;
+                result.Add(it);
+            }
+            return result;
+        }
+
 
         #region "Line - Line Helper Functions"
 
-          /// <summary>
+        /// <summary>
         /// Computes the transversal intersection point and parameters of two segments.
         /// </summary>
         public static void GetLineLineIntersectionParameters(
@@ -2066,22 +2093,6 @@ namespace dxf_to_surface_ver2.src.events_handler
             double r = a % twoPi;
             if (r < 0) r += twoPi;
             return r;
-        }
-
-
-        private static List<(double tParam1, double tParam2, Vector2 point)> DedupeByKey(List<(double tParam1, double tParam2,
-            Vector2 point)> items, Func<(double tParam1, double tParam2, Vector2 point), double> keySelector,
-    double tol = 1e-6)
-        {
-            items.Sort((a, b) => keySelector(a).CompareTo(keySelector(b)));
-            var result = new List<(double tParam1, double tParam2, Vector2 point)>();
-            foreach (var it in items)
-            {
-                if (result.Count > 0 && Math.Abs(keySelector(it) - keySelector(result[result.Count - 1])) <= tol)
-                    continue;
-                result.Add(it);
-            }
-            return result;
         }
 
 

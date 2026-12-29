@@ -495,60 +495,99 @@ namespace dxf_to_surface_ver2.src.events_handler
                     }
                 }
 
-                // Read the POLYLINE Data
-                if (j < lines.Count && (lines[j] == "POLYLINE" || lines[j] == "LWPOLYLINE"))
+                // Read the POLYLINE / LWPOLYLINE Data
+                if (j < lines.Count && (lines[j].Trim() == "POLYLINE" || lines[j].Trim() == "LWPOLYLINE"))
                 {
-                    List<Vector2> polylinePoints = new List<Vector2>();
-                    Vector2 plnPt = new Vector2(0);
-                    bool firstPt = true;
+                    bool isLwPolyline = lines[j].Trim() == "LWPOLYLINE";
+                    bool isClosed = false;
+                    bool inVertex = false;          // true while inside a VERTEX of an old-style POLYLINE
+                    int vertexFlags = 0;
+                    var polylinePoints = new List<Vector2>();
 
-                    j++; // Move to the next line
-                    while (j < lines.Count && lines[j] != "SEQEND")
+                    double curX = 0.0, curY = 0.0;
+                    bool haveX = false, haveY = false;
+
+                    j++; // Move to the first group code of the entity
+
+                    while (j + 1 < lines.Count)
                     {
-                        if (lines[j] == " 10")
+                        string code = lines[j].Trim();
+                        string value = lines[j + 1].Trim();
+
+                        if (code == "0")
                         {
-                            plnPt.X = float.Parse(lines[j + 1], CultureInfo.InvariantCulture);
+                            // Store the finished VERTEX (skip spline frame control points, flag 16)
+                            if (inVertex && haveX && haveY && (vertexFlags & 16) == 0)
+                                polylinePoints.Add(new Vector2((float)curX, (float)curY));
+
+                            inVertex = false;
+                            haveX = haveY = false;
+                            vertexFlags = 0;
+
+                            if (!isLwPolyline && value == "VERTEX")
+                            {
+                                inVertex = true;
+                                j += 2;
+                                continue;
+                            }
+
+                            break; // SEQEND or the next entity
                         }
-                        else if (lines[j] == " 20")
+
+                        switch (code)
                         {
-                            plnPt.Y = float.Parse(lines[j + 1], CultureInfo.InvariantCulture);
+                            case "70":
+                                int flags = int.Parse(value, CultureInfo.InvariantCulture);
+                                if (inVertex)
+                                    vertexFlags = flags;
+                                else
+                                    isClosed = (flags & 1) != 0;
+                                break;
 
-                            if (!firstPt)
-                            {
+                            case "10":
+                                if (isLwPolyline || inVertex) // ignore the POLYLINE header's dummy point
+                                {
+                                    curX = double.Parse(value, CultureInfo.InvariantCulture);
+                                    haveX = true;
+                                }
+                                break;
 
-                                polylinePoints.Add(plnPt);
+                            case "20":
+                                if (isLwPolyline || inVertex)
+                                {
+                                    curY = double.Parse(value, CultureInfo.InvariantCulture);
+                                    haveY = true;
 
-                            }
-                            else
-                            {
-                                firstPt = false;
-                            }
+                                    if (isLwPolyline && haveX)
+                                    {
+                                        polylinePoints.Add(new Vector2((float)curX, (float)curY));
+                                        haveX = haveY = false;
+                                    }
+                                }
+                                break;
                         }
 
-                        j++;
+                        j += 2; // Always advance by a full code/value pair
                     }
 
-                    // Iterate through the polyline points and add segments
-                    for (int i = 0; i < polylinePoints.Count - 1; i++)
+                    // Closed: n segments (last wraps to first). Open: n-1 segments.
+                    int n = polylinePoints.Count;
+                    int segCount = isClosed ? n : n - 1;
+
+                    for (int i = 0; i < segCount; i++)
                     {
                         Vector2 lnStartPt = polylinePoints[i];
-                        Vector2 lnEndPt = polylinePoints[i + 1];
+                        Vector2 lnEndPt = polylinePoints[(i + 1) % n];
 
+                        if (IsPointEqual(lnStartPt, lnEndPt))
+                            continue;
 
-                        // Add line
-                        if (!IsPointEqual(lnStartPt, lnEndPt))
+                        var lineSegment = new DxfLine { StartPt = lnStartPt, EndPt = lnEndPt };
+
+                        if (!DxfLine.IsExist(allDxfLines, lineSegment))
                         {
-                            var lineSegment = new DxfLine
-                            {
-                                StartPt = lnStartPt,
-                                EndPt = lnEndPt
-                            };
-
-                            if (!DxfLine.IsExist(allDxfLines, lineSegment))
-                            {
-                                allDxfLines.Add(LineID, lineSegment);
-                                LineID++;
-                            }
+                            allDxfLines.Add(LineID, lineSegment);
+                            LineID++;
                         }
                     }
                 }
