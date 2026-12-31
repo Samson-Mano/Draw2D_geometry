@@ -3,32 +3,24 @@
   "WorkspaceRootPath": "C:\\Users\\samin\\OneDrive\\Documents\\Programming\\Other programs\\002_Main_program\\Draw2D_geometry\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\",
   "Documents": [
     {
-      "AbsoluteMoniker": "D:0:0:{823D2D12-AAF4-4C78-AA7A-AB0DA193615D}|dxf_to_surface_ver2\\dxf_to_surface_ver2.csproj|C:\\Users\\samin\\OneDrive\\Documents\\Programming\\Other programs\\002_Main_program\\Draw2D_geometry\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\src\\model_store\\drawing_objects\\drawingsurfaceliststore.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
-      "RelativeMoniker": "D:0:0:{823D2D12-AAF4-4C78-AA7A-AB0DA193615D}|dxf_to_surface_ver2\\dxf_to_surface_ver2.csproj|solutionrelative:dxf_to_surface_ver2\\src\\model_store\\drawing_objects\\drawingsurfaceliststore.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+      "AbsoluteMoniker": "D:0:0:{823D2D12-AAF4-4C78-AA7A-AB0DA193615D}|dxf_to_surface_ver2\\dxf_to_surface_ver2.csproj|c:\\users\\samin\\onedrive\\documents\\programming\\other programs\\002_main_program\\draw2d_geometry\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\main_frm.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{823D2D12-AAF4-4C78-AA7A-AB0DA193615D}|dxf_to_surface_ver2\\dxf_to_surface_ver2.csproj|solutionrelative:dxf_to_surface_ver2\\main_frm.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
     },
     {
-      "AbsoluteMoniker": "D:0:0:{823D2D12-AAF4-4C78-AA7A-AB0DA193615D}|dxf_to_surface_ver2\\dxf_to_surface_ver2.csproj|C:\\Users\\samin\\OneDrive\\Documents\\Programming\\Other programs\\002_Main_program\\Draw2D_geometry\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\src\\model_store\\modeldatastore.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "AbsoluteMoniker": "D:0:0:{823D2D12-AAF4-4C78-AA7A-AB0DA193615D}|dxf_to_surface_ver2\\dxf_to_surface_ver2.csproj|c:\\users\\samin\\onedrive\\documents\\programming\\other programs\\002_main_program\\draw2d_geometry\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\src\\model_store\\modeldatastore.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
       "RelativeMoniker": "D:0:0:{823D2D12-AAF4-4C78-AA7A-AB0DA193615D}|dxf_to_surface_ver2\\dxf_to_surface_ver2.csproj|solutionrelative:dxf_to_surface_ver2\\src\\model_store\\modeldatastore.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
     },
     {
-      "AbsoluteMoniker": "D:0:0:{823D2D12-AAF4-4C78-AA7A-AB0DA193615D}|dxf_to_surface_ver2\\dxf_to_surface_ver2.csproj|C:\\Users\\samin\\OneDrive\\Documents\\Programming\\Other programs\\002_Main_program\\Draw2D_geometry\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\src\\model_store\\drawing_objects\\drawingdatastore.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
-      "RelativeMoniker": "D:0:0:{823D2D12-AAF4-4C78-AA7A-AB0DA193615D}|dxf_to_surface_ver2\\dxf_to_surface_ver2.csproj|solutionrelative:dxf_to_surface_ver2\\src\\model_store\\drawing_objects\\drawingdatastore.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+      "AbsoluteMoniker": "D:0:0:{823D2D12-AAF4-4C78-AA7A-AB0DA193615D}|dxf_to_surface_ver2\\dxf_to_surface_ver2.csproj|c:\\users\\samin\\onedrive\\documents\\programming\\other programs\\002_main_program\\draw2d_geometry\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\src\\events_handler\\file_events.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{823D2D12-AAF4-4C78-AA7A-AB0DA193615D}|dxf_to_surface_ver2\\dxf_to_surface_ver2.csproj|solutionrelative:dxf_to_surface_ver2\\src\\events_handler\\file_events.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
     },
     {
-      "AbsoluteMoniker": "D:0:0:{823D2D12-AAF4-4C78-AA7A-AB0DA193615D}|dxf_to_surface_ver2\\dxf_to_surface_ver2.csproj|C:\\Users\\samin\\OneDrive\\Documents\\Programming\\Other programs\\002_Main_program\\Draw2D_geometry\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\src\\model_store\\drawing_objects\\drawingedgeliststore.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
-      "RelativeMoniker": "D:0:0:{823D2D12-AAF4-4C78-AA7A-AB0DA193615D}|dxf_to_surface_ver2\\dxf_to_surface_ver2.csproj|solutionrelative:dxf_to_surface_ver2\\src\\model_store\\drawing_objects\\drawingedgeliststore.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
-    },
-    {
-      "AbsoluteMoniker": "D:0:0:{823D2D12-AAF4-4C78-AA7A-AB0DA193615D}|dxf_to_surface_ver2\\dxf_to_surface_ver2.csproj|C:\\Users\\samin\\OneDrive\\Documents\\Programming\\Other programs\\002_Main_program\\Draw2D_geometry\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\src\\model_store\\model_objects\\primitivedatastore.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
-      "RelativeMoniker": "D:0:0:{823D2D12-AAF4-4C78-AA7A-AB0DA193615D}|dxf_to_surface_ver2\\dxf_to_surface_ver2.csproj|solutionrelative:dxf_to_surface_ver2\\src\\model_store\\model_objects\\primitivedatastore.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
-    },
-    {
-      "AbsoluteMoniker": "D:0:0:{823D2D12-AAF4-4C78-AA7A-AB0DA193615D}|dxf_to_surface_ver2\\dxf_to_surface_ver2.csproj|C:\\Users\\samin\\OneDrive\\Documents\\Programming\\Other programs\\002_Main_program\\Draw2D_geometry\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\src\\model_store\\model_objects\\planargraphstore.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "AbsoluteMoniker": "D:0:0:{823D2D12-AAF4-4C78-AA7A-AB0DA193615D}|dxf_to_surface_ver2\\dxf_to_surface_ver2.csproj|c:\\users\\samin\\onedrive\\documents\\programming\\other programs\\002_main_program\\draw2d_geometry\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\src\\model_store\\model_objects\\planargraphstore.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
       "RelativeMoniker": "D:0:0:{823D2D12-AAF4-4C78-AA7A-AB0DA193615D}|dxf_to_surface_ver2\\dxf_to_surface_ver2.csproj|solutionrelative:dxf_to_surface_ver2\\src\\model_store\\model_objects\\planargraphstore.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
     },
     {
-      "AbsoluteMoniker": "D:0:0:{823D2D12-AAF4-4C78-AA7A-AB0DA193615D}|dxf_to_surface_ver2\\dxf_to_surface_ver2.csproj|C:\\Users\\samin\\OneDrive\\Documents\\Programming\\Other programs\\002_Main_program\\Draw2D_geometry\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\src\\model_store\\drawing_objects\\drawingpointliststore.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
-      "RelativeMoniker": "D:0:0:{823D2D12-AAF4-4C78-AA7A-AB0DA193615D}|dxf_to_surface_ver2\\dxf_to_surface_ver2.csproj|solutionrelative:dxf_to_surface_ver2\\src\\model_store\\drawing_objects\\drawingpointliststore.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+      "AbsoluteMoniker": "D:0:0:{823D2D12-AAF4-4C78-AA7A-AB0DA193615D}|dxf_to_surface_ver2\\dxf_to_surface_ver2.csproj|c:\\users\\samin\\onedrive\\documents\\programming\\other programs\\002_main_program\\draw2d_geometry\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\src\\events_handler\\planargraph_serializer.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{823D2D12-AAF4-4C78-AA7A-AB0DA193615D}|dxf_to_surface_ver2\\dxf_to_surface_ver2.csproj|solutionrelative:dxf_to_surface_ver2\\src\\events_handler\\planargraph_serializer.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
     }
   ],
   "DocumentGroupContainers": [
@@ -171,42 +163,14 @@
             {
               "$type": "Document",
               "DocumentIndex": 0,
-              "Title": "DrawingSurfaceListStore.cs",
-              "DocumentMoniker": "C:\\Users\\samin\\OneDrive\\Documents\\Programming\\Other programs\\002_Main_program\\Draw2D_geometry\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\src\\model_store\\drawing_objects\\DrawingSurfaceListStore.cs",
-              "RelativeDocumentMoniker": "dxf_to_surface_ver2\\src\\model_store\\drawing_objects\\DrawingSurfaceListStore.cs",
-              "ToolTip": "C:\\Users\\samin\\OneDrive\\Documents\\Programming\\Other programs\\002_Main_program\\Draw2D_geometry\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\src\\model_store\\drawing_objects\\DrawingSurfaceListStore.cs",
-              "RelativeToolTip": "dxf_to_surface_ver2\\src\\model_store\\drawing_objects\\DrawingSurfaceListStore.cs",
-              "ViewState": "AgIAABkAAAAAAAAAAAAgwPgAAAAAAAAAAAAAAA==",
+              "Title": "main_frm.cs",
+              "DocumentMoniker": "C:\\Users\\samin\\OneDrive\\Documents\\Programming\\Other programs\\002_Main_program\\Draw2D_geometry\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\main_frm.cs",
+              "RelativeDocumentMoniker": "dxf_to_surface_ver2\\main_frm.cs",
+              "ToolTip": "C:\\Users\\samin\\OneDrive\\Documents\\Programming\\Other programs\\002_Main_program\\Draw2D_geometry\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\main_frm.cs",
+              "RelativeToolTip": "dxf_to_surface_ver2\\main_frm.cs",
+              "ViewState": "AgIAAB8BAAAAAAAAAAAqwDgBAAAAAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
-              "WhenOpened": "2026-12-28T04:03:40.025Z",
-              "EditorCaption": "",
-              "OwnerCaption": "%2"
-            },
-            {
-              "$type": "Document",
-              "DocumentIndex": 4,
-              "Title": "PrimitiveDataStore.cs",
-              "DocumentMoniker": "C:\\Users\\samin\\OneDrive\\Documents\\Programming\\Other programs\\002_Main_program\\Draw2D_geometry\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\src\\model_store\\model_objects\\PrimitiveDataStore.cs",
-              "RelativeDocumentMoniker": "dxf_to_surface_ver2\\src\\model_store\\model_objects\\PrimitiveDataStore.cs",
-              "ToolTip": "C:\\Users\\samin\\OneDrive\\Documents\\Programming\\Other programs\\002_Main_program\\Draw2D_geometry\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\src\\model_store\\model_objects\\PrimitiveDataStore.cs",
-              "RelativeToolTip": "dxf_to_surface_ver2\\src\\model_store\\model_objects\\PrimitiveDataStore.cs",
-              "ViewState": "AgIAACsAAAAAAAAAAAAkwJAAAAAAAAAAAAAAAA==",
-              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
-              "WhenOpened": "2026-12-28T02:46:54.188Z",
-              "EditorCaption": "",
-              "OwnerCaption": "%2"
-            },
-            {
-              "$type": "Document",
-              "DocumentIndex": 3,
-              "Title": "DrawingEdgeListStore.cs",
-              "DocumentMoniker": "C:\\Users\\samin\\OneDrive\\Documents\\Programming\\Other programs\\002_Main_program\\Draw2D_geometry\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\src\\model_store\\drawing_objects\\DrawingEdgeListStore.cs",
-              "RelativeDocumentMoniker": "dxf_to_surface_ver2\\src\\model_store\\drawing_objects\\DrawingEdgeListStore.cs",
-              "ToolTip": "C:\\Users\\samin\\OneDrive\\Documents\\Programming\\Other programs\\002_Main_program\\Draw2D_geometry\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\src\\model_store\\drawing_objects\\DrawingEdgeListStore.cs",
-              "RelativeToolTip": "dxf_to_surface_ver2\\src\\model_store\\drawing_objects\\DrawingEdgeListStore.cs",
-              "ViewState": "AgIAACUBAAAAAAAAAAAAwFYBAAAAAAAAAAAAAA==",
-              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
-              "WhenOpened": "2026-12-28T01:51:54.715Z",
+              "WhenOpened": "2026-12-31T21:34:51.644Z",
               "EditorCaption": "",
               "OwnerCaption": "%2"
             },
@@ -218,50 +182,52 @@
               "RelativeDocumentMoniker": "dxf_to_surface_ver2\\src\\model_store\\ModelDataStore.cs",
               "ToolTip": "C:\\Users\\samin\\OneDrive\\Documents\\Programming\\Other programs\\002_Main_program\\Draw2D_geometry\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\src\\model_store\\ModelDataStore.cs",
               "RelativeToolTip": "dxf_to_surface_ver2\\src\\model_store\\ModelDataStore.cs",
-              "ViewState": "AgIAAFcAAAAAAAAAAAAuwGsAAAAQAAAAAAAAAA==",
+              "ViewState": "AgIAAHgAAAAAAAAAAAAAAJEAAAAJAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
-              "WhenOpened": "2026-12-27T16:00:21.951Z",
+              "WhenOpened": "2026-12-31T21:05:17.852Z",
+              "EditorCaption": "",
+              "OwnerCaption": "%2"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 3,
+              "Title": "PlanarGraphStore.cs",
+              "DocumentMoniker": "C:\\Users\\samin\\OneDrive\\Documents\\Programming\\Other programs\\002_Main_program\\Draw2D_geometry\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\src\\model_store\\model_objects\\PlanarGraphStore.cs",
+              "RelativeDocumentMoniker": "dxf_to_surface_ver2\\src\\model_store\\model_objects\\PlanarGraphStore.cs",
+              "ToolTip": "C:\\Users\\samin\\OneDrive\\Documents\\Programming\\Other programs\\002_Main_program\\Draw2D_geometry\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\src\\model_store\\model_objects\\PlanarGraphStore.cs",
+              "RelativeToolTip": "dxf_to_surface_ver2\\src\\model_store\\model_objects\\PlanarGraphStore.cs",
+              "ViewState": "AgIAACQAAAAAAAAAAAAAADoAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-12-31T21:02:20.394Z",
               "EditorCaption": "",
               "OwnerCaption": "%2"
             },
             {
               "$type": "Document",
               "DocumentIndex": 2,
-              "Title": "DrawingDataStore.cs",
-              "DocumentMoniker": "C:\\Users\\samin\\OneDrive\\Documents\\Programming\\Other programs\\002_Main_program\\Draw2D_geometry\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\src\\model_store\\drawing_objects\\DrawingDataStore.cs",
-              "RelativeDocumentMoniker": "dxf_to_surface_ver2\\src\\model_store\\drawing_objects\\DrawingDataStore.cs",
-              "ToolTip": "C:\\Users\\samin\\OneDrive\\Documents\\Programming\\Other programs\\002_Main_program\\Draw2D_geometry\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\src\\model_store\\drawing_objects\\DrawingDataStore.cs",
-              "RelativeToolTip": "dxf_to_surface_ver2\\src\\model_store\\drawing_objects\\DrawingDataStore.cs",
-              "ViewState": "AgIAAMwAAAAAAAAAAAAuwNYAAAAQAAAAAAAAAA==",
+              "Title": "file_events.cs",
+              "DocumentMoniker": "C:\\Users\\samin\\OneDrive\\Documents\\Programming\\Other programs\\002_Main_program\\Draw2D_geometry\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\src\\events_handler\\file_events.cs",
+              "RelativeDocumentMoniker": "dxf_to_surface_ver2\\src\\events_handler\\file_events.cs",
+              "ToolTip": "C:\\Users\\samin\\OneDrive\\Documents\\Programming\\Other programs\\002_Main_program\\Draw2D_geometry\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\src\\events_handler\\file_events.cs",
+              "RelativeToolTip": "dxf_to_surface_ver2\\src\\events_handler\\file_events.cs",
+              "ViewState": "AgIAAIMDAAAAAAAAAAAAAJgDAAAMAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
-              "WhenOpened": "2026-12-27T15:28:35.411Z",
+              "WhenOpened": "2026-12-31T21:00:48.6Z",
               "EditorCaption": "",
               "OwnerCaption": "%2"
             },
             {
               "$type": "Document",
-              "DocumentIndex": 6,
-              "Title": "DrawingPointListStore.cs",
-              "DocumentMoniker": "C:\\Users\\samin\\OneDrive\\Documents\\Programming\\Other programs\\002_Main_program\\Draw2D_geometry\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\src\\model_store\\drawing_objects\\DrawingPointListStore.cs",
-              "RelativeDocumentMoniker": "dxf_to_surface_ver2\\src\\model_store\\drawing_objects\\DrawingPointListStore.cs",
-              "ToolTip": "C:\\Users\\samin\\OneDrive\\Documents\\Programming\\Other programs\\002_Main_program\\Draw2D_geometry\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\src\\model_store\\drawing_objects\\DrawingPointListStore.cs",
-              "RelativeToolTip": "dxf_to_surface_ver2\\src\\model_store\\drawing_objects\\DrawingPointListStore.cs",
-              "ViewState": "AgIAAAkBAAAAAAAAAAA+wCQBAAAAAAAAAAAAAA==",
+              "DocumentIndex": 4,
+              "Title": "planargraph_serializer.cs",
+              "DocumentMoniker": "C:\\Users\\samin\\OneDrive\\Documents\\Programming\\Other programs\\002_Main_program\\Draw2D_geometry\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\src\\events_handler\\planargraph_serializer.cs",
+              "RelativeDocumentMoniker": "dxf_to_surface_ver2\\src\\events_handler\\planargraph_serializer.cs",
+              "ToolTip": "C:\\Users\\samin\\OneDrive\\Documents\\Programming\\Other programs\\002_Main_program\\Draw2D_geometry\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\src\\events_handler\\planargraph_serializer.cs",
+              "RelativeToolTip": "dxf_to_surface_ver2\\src\\events_handler\\planargraph_serializer.cs",
+              "ViewState": "AgIAAKgAAAAAAAAAAAAAAJ0AAAAAAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
-              "WhenOpened": "2026-12-27T21:19:16.691Z",
-              "OwnerCaption": "%2"
-            },
-            {
-              "$type": "Document",
-              "DocumentIndex": 5,
-              "Title": "PlanarGraphStore.cs",
-              "DocumentMoniker": "C:\\Users\\samin\\OneDrive\\Documents\\Programming\\Other programs\\002_Main_program\\Draw2D_geometry\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\src\\model_store\\model_objects\\PlanarGraphStore.cs",
-              "RelativeDocumentMoniker": "dxf_to_surface_ver2\\src\\model_store\\model_objects\\PlanarGraphStore.cs",
-              "ToolTip": "C:\\Users\\samin\\OneDrive\\Documents\\Programming\\Other programs\\002_Main_program\\Draw2D_geometry\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\dxf_to_surface_ver2\\src\\model_store\\model_objects\\PlanarGraphStore.cs",
-              "RelativeToolTip": "dxf_to_surface_ver2\\src\\model_store\\model_objects\\PlanarGraphStore.cs",
-              "ViewState": "AgIAAHoAAAAAAAAAAAAAAJsAAAAMAAAAAAAAAA==",
-              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
-              "WhenOpened": "2026-12-26T06:24:31.744Z",
+              "WhenOpened": "2026-12-31T20:59:59.848Z",
+              "EditorCaption": "",
               "OwnerCaption": "%2"
             }
           ]

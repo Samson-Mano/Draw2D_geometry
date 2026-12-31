@@ -20,16 +20,22 @@ namespace dxf_to_surface_ver2.src.model_store.model_objects
         public Dictionary<int, PrimitiveDataStore> PrimitiveDatas { get; private set; } = new Dictionary<int, PrimitiveDataStore>();
 
         public Vector2 GeomCenter { get; private set; } = new Vector2(0, 0);
+        public Vector2 MinBounds { get; private set; } = new Vector2(-1, -1);
+        public Vector2 MaxBounds { get; private set; } = new Vector2(1, 1);
+
         public double ModelScale { get; private set; } = 1.0;
 
         public PlanarGraphStore(Dictionary<int, NodeDataStore> t_nodedatas, Dictionary<int, HalfEdgeStore> t_halfedgedatas,
                     Dictionary<int, RegionStore> t_regiondatas,
-                    Dictionary<int, PrimitiveDataStore> t_primitivedatas, Vector2 t_geomCenter, double t_modelScale)
+                    Dictionary<int, PrimitiveDataStore> t_primitivedatas, Vector2 t_geomCenter, 
+                    Vector2 t_minBounds, Vector2 t_maxBounds, double t_modelScale)
         {
             // Constructor to initialize the PlanarGraphStore with provided data
             // Used when loading from a saved BIN file 
 
             GeomCenter = t_geomCenter;
+            MinBounds = t_minBounds;
+            MaxBounds = t_maxBounds;
             ModelScale = t_modelScale;
 
             // Initialize the PlanarGraphStore with the provided data
@@ -41,12 +47,16 @@ namespace dxf_to_surface_ver2.src.model_store.model_objects
         }
 
 
-        public PlanarGraphStore(List<PrimitiveDataStore> t_primitivedatas, Vector2 t_geomCenter, double t_modelScale)
+        public PlanarGraphStore(List<PrimitiveDataStore> t_primitivedatas, Vector2 t_geomCenter, 
+            Vector2 t_minBounds, Vector2 t_maxBounds, double t_modelScale)
         {
             // Main constructor to initialize the PlanarGraphStore with provided primitive data
 
             GeomCenter = t_geomCenter;
+            MinBounds = t_minBounds;
+            MaxBounds = t_maxBounds;
             ModelScale = t_modelScale;
+
 
             // Initialize the PlanarGraphStore with the provided primitive data
             PrimitiveDatas = new Dictionary<int, PrimitiveDataStore>(t_primitivedatas.Count);

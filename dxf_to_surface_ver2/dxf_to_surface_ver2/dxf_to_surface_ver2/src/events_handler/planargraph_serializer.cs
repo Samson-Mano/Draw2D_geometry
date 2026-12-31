@@ -152,6 +152,8 @@ namespace dxf_to_surface_ver2.src.events_handler
 
                     // Write the Geometry Center and Model Scale
                     bw.WriteVector2(planargraph.GeomCenter);
+                    bw.WriteVector2(planargraph.MinBounds);
+                    bw.WriteVector2(planargraph.MaxBounds);
                     bw.Write(planargraph.ModelScale);
 
 
@@ -367,6 +369,8 @@ namespace dxf_to_surface_ver2.src.events_handler
 
                     // Read the Geometry Center and Model Scale
                     OpenTK.Vector2 GeomCenter = br.ReadVector2();
+                    OpenTK.Vector2 MinBounds = br.ReadVector2();
+                    OpenTK.Vector2 MaxBounds = br.ReadVector2();
                     double GeomScale = br.ReadDouble();
 
                     // Create the PlanarGraphStore with the read data
@@ -376,6 +380,8 @@ namespace dxf_to_surface_ver2.src.events_handler
                         regions,
                         primitives,
                         GeomCenter,
+                        MinBounds,
+                        MaxBounds,
                         GeomScale
                     );
 

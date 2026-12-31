@@ -102,7 +102,7 @@ namespace dxf_to_surface_ver2.src.model_store
 
                 // Main Initialization of the PlanarGraphStore with the imported primitives
                 //___________________________________________________________________________________________________
-                PlanarGraph = new PlanarGraphStore(primitives, geometry_center, geom_scale);
+                PlanarGraph = new PlanarGraphStore(primitives, geometry_center, this.min_bounds, this.max_bounds, geom_scale);
 
                 // Set the drawing data store
                 DrawingData = new DrawingDataStore(PlanarGraph);
@@ -114,9 +114,19 @@ namespace dxf_to_surface_ver2.src.model_store
             {
                 // Import Bin file
                 PlanarGraph = file_events.import_FDM_surface(filePath);
+             
+                // Set the geometry bounds
+                this.min_bounds = PlanarGraph.MinBounds; // Minimum bound
+                this.max_bounds = PlanarGraph.MaxBounds; // Maximum bound
 
+                this.geom_bounds = max_bounds - min_bounds;
 
+                gvariables_static.geom_size = (float)PlanarGraph.ModelScale;
 
+                // Set the drawing data store
+                DrawingData = new DrawingDataStore(PlanarGraph);
+
+                IsModelSet = true;
 
             }
 
@@ -124,8 +134,14 @@ namespace dxf_to_surface_ver2.src.model_store
 
         public void ExportFile(string filePath)
         {
-          // Export the model data to Bin file
-          file_events.export_FDM_surface(filePath, PlanarGraph);
+
+            if (IsModelSet == false)
+            {
+                return;
+            }
+
+            // Export the model data to Bin file
+            file_events.export_FDM_surface(filePath, PlanarGraph);
 
         }
 

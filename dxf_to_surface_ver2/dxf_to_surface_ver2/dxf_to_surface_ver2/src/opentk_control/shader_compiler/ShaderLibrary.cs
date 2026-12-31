@@ -218,7 +218,7 @@ namespace dxf_to_surface_ver2.src.opentk_control.shader_compiler
 
 
 
-        private static string region_frag_shader()
+        private static string region_frag_shader11()
         {
 
             return @"
@@ -250,6 +250,56 @@ namespace dxf_to_surface_ver2.src.opentk_control.shader_compiler
 
         }
 
+
+        private static string region_frag_shader()
+        {
+            return @"
+
+            #version 330 core
+
+            uniform float isSelected = 0.0f;   // 0.0 = False, 1.0 = True
+            uniform float uStripeDensity = 5.0f;   // stripes per ~100px   12.0f is a good default for 100px wide lines
+            uniform float uStripeWidth   = 0.8f;   // 0..1 duty cycle of stripe   0.45f
+
+            in vec4 vColor;
+            out vec4 fColor;
+
+            void main()
+            {
+                vec3  col = vColor.rgb;
+                float a   = vColor.a;
+
+                if (isSelected > 0.5)
+                {
+                    // --- Screen-space diagonal stripe pattern ---
+                    // Rotate pixel coords 45° and project onto one axis.
+                    float diag = (gl_FragCoord.x + gl_FragCoord.y) / 100.0;
+                    float phase = fract(diag * uStripeDensity);
+
+                    // Anti-aliased stripe using fwidth (derivative of phase)
+                    float fw = fwidth(phase);
+                    float stripe = smoothstep(0.5 - fw, 0.5, phase)
+                                 - smoothstep(uStripeWidth - fw, uStripeWidth, phase);
+
+                    // Blend: darken/tint the base color only inside the stripes.
+                    // Keeping base color visible means you can still identify the region.
+                    // vec3 stripeColor = mix(col, vec3(1.0, 0.15, 0.15), 0.75);
+
+                    vec3 stripeColor = vec3(1.0, 1.0, 1.0);
+                    stripeColor = mix(stripeColor, vec3(0.0), 0.15); // slight darken for contrast
+                    
+
+                    vec3 selcolor = vec3(1.0, 0.0, 0.0); // Red highlight for selected surfaces
+
+
+                    col = mix(selcolor, stripeColor, stripe);
+                    a   = mix(a, min(1.0, a * 1.8), stripe);   // stripes more opaque
+                }
+
+                fColor = vec4(col, a);
+            }
+            ";
+        }
         #endregion
 
 

@@ -46,9 +46,9 @@ namespace dxf_to_surface_ver2.src.model_store.drawing_objects
         private IndexBuffer _selectedsurfacesIBO; // Index buffer for selected surfaces
 
 
-        private VertexArray _boundaryVAO;
-        private VertexBuffer _boundaryVBO;
-        private IndexBuffer _boundaryIBO;
+        //private VertexArray _boundaryVAO;
+        //private VertexBuffer _boundaryVBO;
+        //private IndexBuffer _boundaryIBO;
 
 
 
@@ -56,6 +56,8 @@ namespace dxf_to_surface_ver2.src.model_store.drawing_objects
         const int COLOR_OFFSET = 20; // Offset for color in the shader
 
         private Shader _surfaceShader;
+
+        // private Shader _boundaryShader;
 
         public HashSet<int> selectedSurfaceIds = new HashSet<int>();
 
@@ -77,6 +79,10 @@ namespace dxf_to_surface_ver2.src.model_store.drawing_objects
             _surfaceShader = new Shader(ShaderLibrary.get_vertex_shader(ShaderLibrary.ShaderType.RegionShader),
                      ShaderLibrary.get_fragment_shader(ShaderLibrary.ShaderType.RegionShader));
 
+
+            //_boundaryShader = new Shader(ShaderLibrary.get_vertex_shader(ShaderLibrary.ShaderType.LineShader),
+            //            ShaderLibrary.get_fragment_shader(ShaderLibrary.ShaderType.LineShader));
+
         }
 
 
@@ -95,14 +101,14 @@ namespace dxf_to_surface_ver2.src.model_store.drawing_objects
             _surfaceVAO.Add_vertexBuffer(_surfaceVBO, surfaceLayout);
 
 
-            _boundaryVAO = new VertexArray();
-            _boundaryVBO = new VertexBuffer(10);
-            _boundaryIBO = new IndexBuffer(10);
+            //_boundaryVAO = new VertexArray();
+            //_boundaryVBO = new VertexBuffer(10);
+            //_boundaryIBO = new IndexBuffer(10);
 
-            var boundaryLayout = new VertexBufferLayout();
-            boundaryLayout.AddFloat(2);  // Boundary vertex position (x, y)
+            //var boundaryLayout = new VertexBufferLayout();
+            //boundaryLayout.AddFloat(2);  // Boundary vertex position (x, y)
 
-            _boundaryVAO.Add_vertexBuffer(_boundaryVBO, boundaryLayout);
+            //_boundaryVAO.Add_vertexBuffer(_boundaryVBO, boundaryLayout);
 
         }
 
@@ -198,6 +204,8 @@ namespace dxf_to_surface_ver2.src.model_store.drawing_objects
             // Update the openGl uniform matrices
             _surfaceShader.SetMatrix4("uMVP", uMVP);
 
+            // _boundaryShader.SetMatrix4("uMVP", uMVP);
+
         }
 
 
@@ -222,6 +230,7 @@ namespace dxf_to_surface_ver2.src.model_store.drawing_objects
 
             PaintSelectedSurfaces();
 
+            // PaintSelectedSurfacesBoundaries();
         }
 
 
@@ -245,6 +254,31 @@ namespace dxf_to_surface_ver2.src.model_store.drawing_objects
             _surfaceVAO.UnBind();
             _selectedsurfacesIBO.UnBind();
         }
+
+
+        /*
+        private void PaintSelectedSurfacesBoundaries()
+        {
+            if (selectedSurfaceIds.Count == 0)
+                return;
+
+            // Bind the shader and set uniforms
+            _boundaryShader.Bind();
+            _boundaryVAO.Bind();
+            _boundaryIBO.Bind();
+
+            Vector3 BndryLineColor = gvariables_static.ColorUtils.get_LineColor(); // Get the color for the selected surfaces (you can customize this)
+
+            _boundaryShader.SetVector4("lineVertexColor", new Vector4(BndryLineColor.X, BndryLineColor.Y, BndryLineColor.Z, 1.0f)); // Set the color for the inner boundaries
+
+            // Draw the selected surfaces' inner boundaries as lines
+            GL.DrawElements(PrimitiveType.Lines, _boundaryIBO.BufferCount, DrawElementsType.UnsignedInt, 0);
+
+            _boundaryShader.UnBind();
+            _boundaryVAO.UnBind();
+            _boundaryIBO.UnBind();
+        }
+        */
 
 
 
@@ -298,10 +332,6 @@ namespace dxf_to_surface_ver2.src.model_store.drawing_objects
             _surfaceVBO.ClearVertexBuffer();
             _surfaceVBO.AppendVertexBuffer(tri_vertices.ToArray());
 
-            //___________________________________________________________________________________________
-            // Update the boundary buffer for the outer ring
-
-
         }
 
 
@@ -321,7 +351,172 @@ namespace dxf_to_surface_ver2.src.model_store.drawing_objects
             // Update the index buffer for selected surfaces
             _selectedsurfacesIBO.ClearIndexBuffer();
             _selectedsurfacesIBO.AppendIndexBuffer(selected_surface_indices.ToArray());
+
+            //___________________________________________________________________________________________
+            // Update the boundary buffer for the inner boundaries of selected surfaces
+            // UpdateSelectedSurfaceBoundaryBuffers();
+
         }
+
+
+
+        #region "Unused Function: UpdateSelectedSurfaceBoundaryBuffers"
+        /*
+         * NOT USED: This function is not used in the current implementation, but it can be useful for future enhancements or debugging purposes.
+        private void UpdateSelectedSurfaceBoundaryBuffers()
+        {
+            // Set the buffer for index
+            List<float> boundary_vertices = new List<float>();
+            List<int> boundary_indices = new List<int>();
+            int t_id = 0;
+
+
+
+            float BoundaryOffset = gvariables_static.LineThickness * 5.0f;
+            float line_thickness = gvariables_static.geom_size * BoundaryOffset * 0.5f;
+
+
+            Vector2 prevstartPt = new Vector2(0, 0);
+            Vector2 startPt = new Vector2(0, 0);
+            Vector2 endPt = new Vector2(0, 0);
+            Vector2 nextendPt = new Vector2(0, 0);
+
+            foreach (int surfaceId in SurfaceList.Keys)
+            {
+                bool IsSelected = this.selectedSurfaceIds.Contains(surfaceId);
+
+                if (!IsSelected)
+                    continue;
+
+                // Get the selected surface
+                DrawingSurfaceStore surface = SurfaceList[surfaceId];
+
+                List<Vector2> SurfaceOuterVertices = surface.SurfaceOuterVertices;
+
+                prevstartPt = SurfaceOuterVertices[SurfaceOuterVertices.Count - 1];
+                startPt = SurfaceOuterVertices[0];
+
+                for (int i = 1; i < SurfaceOuterVertices.Count + 1; i++)
+                {
+                    // Outer vertices are connected in counter clockwise (CCW) direction
+                    endPt = SurfaceOuterVertices[i % SurfaceOuterVertices.Count];
+                    nextendPt = SurfaceOuterVertices[(i + 1) % SurfaceOuterVertices.Count];
+
+                    // 1. Compute the direction vector of the line segment
+                    Vector2 directionprev = startPt - prevstartPt;
+                    Vector2 direction = endPt - startPt;
+                    Vector2 directionnext = nextendPt - endPt;
+
+                    Vector2 resultantDir_startPt = directionprev + direction;
+                    Vector2 resultantDir_endPt = direction + directionnext;
+
+                    Vector2 normalizedDir_startPt = resultantDir_startPt.Normalized();
+                    Vector2 normalizedDir_endPt = resultantDir_endPt.Normalized();
+
+                    // 2. Compute the perpendicular vector (normal) to the direction
+                    Vector2 perpendicular_startPt = new Vector2(-normalizedDir_startPt.Y, normalizedDir_startPt.X);
+                    Vector2 perpendicular_endPt = new Vector2(-normalizedDir_endPt.Y, normalizedDir_endPt.X);
+
+                    // 3. Offset the start and end points by half the line width in the direction of the perpendicular vector
+                    Vector2 startoffset = perpendicular_startPt * line_thickness;
+                    Vector2 endoffset = perpendicular_endPt * line_thickness;
+
+                    // 4. Generate te 4 corner points of the quad representing the line segment
+                    Vector2 tl = startPt + startoffset; // Top-left
+                    Vector2 bl = startPt - startoffset; // Bottom-left
+                    Vector2 tr = endPt + endoffset;   // Top-right
+                    Vector2 br = endPt - endoffset;   // Bottom-right
+
+                    // CCW direction for outer vertices, so we use Top Right (tr) and Top Left (tl) for the line segment's top edge
+                    boundary_vertices.Add(tr.X);
+                    boundary_vertices.Add(tr.Y);
+                    boundary_vertices.Add(tl.X);
+                    boundary_vertices.Add(tl.Y);
+
+                    // Add the indices for the line segment's bottom edge
+                    boundary_indices.Add((t_id * 2) + 0); // Bottom-right
+                    boundary_indices.Add((t_id * 2) + 1); // Bottom-left
+
+                    // Increment the index for the next segment
+                    t_id++;
+
+                    // Update the previous start point for the next segment
+                    prevstartPt = startPt;
+                    startPt = endPt;
+                }
+
+                List<List<Vector2>> SurfaceInnerVertices = surface.SurfaceInnerVertices;
+
+                foreach (List<Vector2> innerRingVertices in SurfaceInnerVertices)
+                {
+                    prevstartPt = innerRingVertices[innerRingVertices.Count - 1];
+                    startPt = innerRingVertices[0];
+
+                    for (int i = 1; i < innerRingVertices.Count; i++)
+                    {
+                        // Inner vertices are connected in clockwise (CW) direction
+                        endPt = innerRingVertices[i];
+                        nextendPt = innerRingVertices[(i + 1) % innerRingVertices.Count];
+
+                        // 1. Compute the direction vector of the line segment
+                        Vector2 directionprev = startPt - prevstartPt;
+                        Vector2 direction = endPt - startPt;
+                        Vector2 directionnext = nextendPt - endPt;
+
+                        Vector2 resultantDir_startPt = directionprev + direction;
+                        Vector2 resultantDir_endPt = direction + directionnext;
+
+                        Vector2 normalizedDir_startPt = resultantDir_startPt.Normalized();
+                        Vector2 normalizedDir_endPt = resultantDir_endPt.Normalized();
+
+                        // 2. Compute the perpendicular vector (normal) to the direction
+                        Vector2 perpendicular_startPt = new Vector2(-normalizedDir_startPt.Y, normalizedDir_startPt.X);
+                        Vector2 perpendicular_endPt = new Vector2(-normalizedDir_endPt.Y, normalizedDir_endPt.X);
+
+                        // 3. Offset the start and end points by half the line width in the direction of the perpendicular vector
+                        Vector2 startoffset = perpendicular_startPt * line_thickness;
+                        Vector2 endoffset = perpendicular_endPt * line_thickness;
+
+                        // 4. Generate te 4 corner points of the quad representing the line segment
+                        Vector2 tl = startPt + startoffset; // Top-left
+                        Vector2 bl = startPt - startoffset; // Bottom-left
+                        Vector2 tr = endPt + endoffset;   // Top-right
+                        Vector2 br = endPt - endoffset;   // Bottom-right
+
+                        // CW direction for inner vertices, so we use Top Left (tl) and Top Right (tr) for the line segment's top edge
+                        boundary_vertices.Add(bl.X);
+                        boundary_vertices.Add(bl.Y);
+                        boundary_vertices.Add(br.X);
+                        boundary_vertices.Add(br.Y);
+
+                        // Add the indices for the line segment's bottom edge
+                        boundary_indices.Add((t_id * 2) + 0); // Top-right
+                        boundary_indices.Add((t_id * 2) + 1); // Top-left
+
+                        // Increment the index for the next segment
+                        t_id++;
+
+                        // Update the previous start point for the next segment
+                        prevstartPt = startPt;
+                        startPt = endPt;
+
+                    }
+                }
+                // End of Selected Surface processing
+            }
+
+            // Update the boundary vertex buffer
+            // Update the index buffer
+            _boundaryIBO.ClearIndexBuffer();
+            _boundaryIBO.AppendIndexBuffer(boundary_indices.ToArray());
+
+            // Update the vertex buffer
+            _boundaryVBO.ClearVertexBuffer();
+            _boundaryVBO.AppendVertexBuffer(boundary_vertices.ToArray());
+
+        }
+        */
+        #endregion
 
 
 

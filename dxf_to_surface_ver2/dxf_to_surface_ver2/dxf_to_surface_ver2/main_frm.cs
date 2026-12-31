@@ -310,6 +310,10 @@ namespace dxf_to_surface_ver2
 
                     // Do something with the file content, e.g., parse the model
                     // MessageBox.Show("Model file loaded successfully!", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
+
+                    ModelData.graphic_events_control.update_drawing_area_size(glControl_main_panel.Width,
+                glControl_main_panel.Height);
+
                 }
                 catch (Exception ex)
                 {
@@ -348,6 +352,7 @@ namespace dxf_to_surface_ver2
                     ModelData.ExportFile(filePath);
                     // Do something with the file content, e.g., parse the model
                     // MessageBox.Show("Model file exported successfully!", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
+
                 }
                 catch (Exception ex)
                 {
